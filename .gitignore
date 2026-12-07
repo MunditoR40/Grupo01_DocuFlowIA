@@ -1,0 +1,29 @@
+# Archivos físicos subidos por usuarios (se conserva la configuración de seguridad)
+uploads/*
+!uploads/.htaccess
+!uploads/README.md
+
+# Variables de entorno y credenciales locales
+.env
+.env.*
+!.env.example
+
+# Archivos temporales, logs y respaldos
+*.log
+*.tmp
+*.bak
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Cookies de pruebas locales y resultados temporales
+php/test_cookies/*
+!php/test_cookies/.gitkeep
+*.zip
+
+# IDEs y editores
+.vscode/
+.idea/
