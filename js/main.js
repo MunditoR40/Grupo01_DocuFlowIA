@@ -45,25 +45,49 @@ async function parseAndApplyRoute() {
                 const dashEl = document.getElementById('view-dashboard');
                 if (dashEl) dashEl.classList.remove('hidden-view');
 
-                // Si el rol es ADM (sin registro por defecto), sugerir pestaña 'resumen'
-                const defaultInitialTab = (u.rol_codigo === 'ADM') ? 'resumen' : 'ocr';
+                // Aplicar visibilidad de pestañas según los 3 roles (ADMIN, OPERADOR, CONSULTOR)
+                const rolCodigo = (u.rol_codigo || '').toUpperCase();
+                const ocultarTabs = [];
+                if (rolCodigo === 'CONSULTOR') {
+                    ocultarTabs.push('ocr', 'auditoria', 'admin');
+                } else if (rolCodigo === 'OPERADOR') {
+                    ocultarTabs.push('admin');
+                }
+                document.querySelectorAll('[data-tab]').forEach(el => {
+                    if (ocultarTabs.includes(el.dataset.tab)) {
+                        el.classList.add('hidden-view');
+                    } else {
+                        el.classList.remove('hidden-view');
+                    }
+                });
+
+                // Mostrar botón Papelera solo para ADMIN
+                const btnPapelera = document.getElementById('btn-toggle-papelera');
+                if (btnPapelera) {
+                    if (rolCodigo === 'ADMIN') btnPapelera.classList.remove('hidden-view');
+                    else btnPapelera.classList.add('hidden-view');
+                }
+
+                const defaultInitialTab = (rolCodigo === 'CONSULTOR') ? 'repositorio' : ((rolCodigo === 'ADMIN') ? 'resumen' : 'ocr');
 
                 let activeTab = defaultInitialTab;
                 if (fullHash) {
                     const parts = fullHash.split('/');
                     const tabFromHash = (parts[0] === 'dashboard' && parts[1]) ? parts[1] : parts[0];
-                    if (TABS.includes(tabFromHash)) activeTab = tabFromHash;
-                } else if (lastSavedTab && TABS.includes(lastSavedTab)) {
+                    if (TABS.includes(tabFromHash) && !ocultarTabs.includes(tabFromHash)) activeTab = tabFromHash;
+                } else if (lastSavedTab && TABS.includes(lastSavedTab) && !ocultarTabs.includes(lastSavedTab)) {
                     activeTab = lastSavedTab;
                 }
 
                 switchDashboardTab(activeTab, false);
                 if (typeof resetIdleTimer === 'function') resetIdleTimer();
 
-                // Cargar datos reales de MySQL
+                // Cargar catálogos y datos reales de MySQL según permisos del rol
+                if (typeof cargarCatalogosEnFiltros === 'function') cargarCatalogosEnFiltros();
                 if (typeof cargarDocumentosDesdeBD === 'function') cargarDocumentosDesdeBD();
-                if (typeof cargarAuditoriaDesdeBD === 'function') cargarAuditoriaDesdeBD();
+                if (rolCodigo !== 'CONSULTOR' && typeof cargarAuditoriaDesdeBD === 'function') cargarAuditoriaDesdeBD();
                 if (typeof cargarMetricasResumen === 'function') cargarMetricasResumen();
+                if (rolCodigo === 'ADMIN' && typeof cargarPanelAdmin === 'function') cargarPanelAdmin();
             }
         } catch (authErr) {
             console.warn('[DocuFlow] Sesión no detectada en servidor:', authErr);

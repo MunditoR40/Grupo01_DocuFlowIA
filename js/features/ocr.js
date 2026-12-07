@@ -10,6 +10,7 @@
 // ═══════════════════════════════════════════════════════
 
 let selectedFileObj = null;
+let currentPreviewObjectUrl = null;
 
 window.handleFileInput = (e) => {
     if (e.target.files && e.target.files[0]) {
@@ -75,6 +76,34 @@ function updateSelectedFile(file) {
         badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-400';
     }
 
+    // Vista previa en vivo (Split-Screen) con URL.createObjectURL
+    const previewWrap = document.getElementById('file-live-preview-wrapper');
+    const previewContent = document.getElementById('file-live-preview-content');
+    const previewType = document.getElementById('preview-file-type');
+    if (currentPreviewObjectUrl) {
+        URL.revokeObjectURL(currentPreviewObjectUrl);
+        currentPreviewObjectUrl = null;
+    }
+    if (previewWrap && previewContent) {
+        if (previewType) previewType.textContent = ext.toUpperCase();
+        if (ext === 'pdf') {
+            currentPreviewObjectUrl = URL.createObjectURL(file);
+            previewContent.innerHTML = `<iframe src="${currentPreviewObjectUrl}" class="w-full h-full border-0"></iframe>`;
+        } else if (['jpg', 'jpeg', 'png'].includes(ext)) {
+            currentPreviewObjectUrl = URL.createObjectURL(file);
+            previewContent.innerHTML = `<img src="${currentPreviewObjectUrl}" alt="Vista previa" class="max-w-full max-h-full object-contain">`;
+        } else {
+            previewContent.innerHTML = `
+                <div class="text-center p-6 space-y-2 text-gray-500 dark:text-gray-400 text-xs">
+                    <i class="fa-solid fa-file-word text-4xl text-blue-500"></i>
+                    <p class="font-bold text-gray-700 dark:text-gray-200">${escapeHTML(file.name)}</p>
+                    <p>Los archivos DOCX se validan en el servidor y se almacenan de forma segura.</p>
+                </div>
+            `;
+        }
+        previewWrap.classList.remove('hidden-view');
+    }
+
     showToast(`Archivo cargado: ${file.name}`, 'info');
 }
 
@@ -137,7 +166,10 @@ window.triggerProcessDocument = async function (forceError = false) {
                             <select id="edit-meta-tipo" class="w-full bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-lg p-1.5 text-xs font-bold text-gray-900 dark:text-white outline-none focus:ring-1 focus:ring-brand-500">
                                 <option value="1" ${m.tipo === 'Oficio' ? 'selected' : ''}>Oficio</option>
                                 <option value="2" ${m.tipo === 'Memorando' ? 'selected' : ''}>Memorando</option>
-                                <option value="3" ${m.tipo === 'Informe Técnico' ? 'selected' : ''}>Informe Técnico</option>
+                                <option value="3" ${m.tipo === 'Contrato' ? 'selected' : ''}>Contrato</option>
+                                <option value="4" ${m.tipo === 'Resolución' ? 'selected' : ''}>Resolución</option>
+                                <option value="5" ${m.tipo === 'Informe' ? 'selected' : ''}>Informe</option>
+                                <option value="6" ${m.tipo === 'Solicitud' ? 'selected' : ''}>Solicitud</option>
                             </select>
                         </div>
                         <div class="p-2.5 bg-gray-50 dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700">
@@ -157,8 +189,23 @@ window.triggerProcessDocument = async function (forceError = false) {
                                 <option value="interno" selected>Interno</option>
                                 <option value="publico">Público</option>
                                 <option value="confidencial">Confidencial</option>
-                                <option value="restringido">Restringido</option>
                             </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="p-2.5 bg-gray-50 dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700">
+                            <label class="block text-[10px] font-bold uppercase text-gray-400 mb-1">Categoría</label>
+                            <select id="edit-meta-categoria" class="w-full bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-lg p-1.5 text-xs font-semibold text-gray-800 dark:text-gray-200 outline-none focus:ring-1 focus:ring-brand-500">
+                                <option value="1" selected>Administrativa</option>
+                                <option value="2">Académica</option>
+                                <option value="3">Laboral</option>
+                                <option value="4">Contractual</option>
+                            </select>
+                        </div>
+                        <div class="p-2.5 bg-gray-50 dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700">
+                            <label class="block text-[10px] font-bold uppercase text-gray-400 mb-1">Palabras Clave</label>
+                            <input id="edit-meta-palabras" type="text" value="${escapeHTML(m.palabras_clave || '')}" placeholder="ej: oficio, uns, tramite" class="w-full bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-lg p-1.5 text-xs text-gray-800 dark:text-gray-200 outline-none focus:ring-1 focus:ring-brand-500">
                         </div>
                     </div>
 
@@ -220,9 +267,11 @@ window.confirmAndSaveDocument = async function () {
     }
 
     const tipoDocId        = document.getElementById('edit-meta-tipo')?.value || '1';
+    const categoriaId      = document.getElementById('edit-meta-categoria')?.value || '1';
     const codigoDoc        = document.getElementById('edit-meta-codigo')?.value.trim();
     const fechaEmision     = document.getElementById('edit-meta-fecha')?.value;
     const asunto           = document.getElementById('edit-meta-asunto')?.value.trim();
+    const palabrasClave    = document.getElementById('edit-meta-palabras')?.value.trim() || '';
     const remitente        = document.getElementById('edit-meta-remitente')?.value.trim();
     const destinatario     = document.getElementById('edit-meta-destinatario')?.value.trim();
     const confidencialidad = document.getElementById('edit-meta-confidencialidad')?.value || 'interno';
@@ -243,8 +292,10 @@ window.confirmAndSaveDocument = async function () {
     formData.append('archivo', selectedFileObj);
     formData.append('codigo_doc', codigoDoc);
     formData.append('tipo_doc_id', tipoDocId);
+    formData.append('categoria_id', categoriaId);
     formData.append('fecha_emision', fechaEmision);
     formData.append('asunto', asunto);
+    formData.append('palabras_clave', palabrasClave);
     formData.append('remitente', remitente);
     formData.append('destinatario', destinatario);
     formData.append('nivel_confidencialidad', confidencialidad);
@@ -278,6 +329,13 @@ window.confirmAndSaveDocument = async function () {
             const previewCard = document.getElementById('file-preview-card');
             if (previewCard) previewCard.classList.add('hidden-view');
 
+            const previewWrap = document.getElementById('file-live-preview-wrapper');
+            if (previewWrap) previewWrap.classList.add('hidden-view');
+            if (currentPreviewObjectUrl) {
+                URL.revokeObjectURL(currentPreviewObjectUrl);
+                currentPreviewObjectUrl = null;
+            }
+
             const res = document.getElementById('metadata-results');
             if (res) {
                 res.innerHTML = `
@@ -286,7 +344,7 @@ window.confirmAndSaveDocument = async function () {
                             <i class="fa-solid fa-check"></i>
                         </div>
                         <h5 class="text-sm font-bold text-gray-900 dark:text-white">Expediente Almacenado Físicamente</h5>
-                        <p class="text-xs text-gray-500 dark:text-gray-400">El registro y archivo fueron persistidos en MySQL (puerto 3307) y en la carpeta protegida uploads/.</p>
+                        <p class="text-xs text-gray-500 dark:text-gray-400">El registro y archivo fueron persistidos en MySQL y en la carpeta protegida uploads/.</p>
                         <button onclick="switchDashboardTab('repositorio')" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-600 text-white font-semibold text-xs hover:bg-brand-500 transition shadow">
                             <i class="fa-solid fa-folder-tree"></i>
                             <span>Ver en el Repositorio</span>
@@ -302,7 +360,7 @@ window.confirmAndSaveDocument = async function () {
 
             const badge = document.getElementById('ocr-status-badge');
             if (badge) {
-                badge.textContent = 'Guardado en MySQL 3307';
+                badge.textContent = 'Guardado en MySQL';
                 badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400';
             }
         }

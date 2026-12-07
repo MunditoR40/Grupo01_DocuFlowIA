@@ -1,13 +1,48 @@
 <?php
 /**
- * DocuFlow AI — Helper de Autenticación, Sesiones Seguras y Permisos Centralizados
- * Compatible con PHP 8 nativo y PDO
+ * DocuFlow AI — Helper de Autenticación, Sesiones Seguras y Control 3D (Rol / Dependencia / Confidencialidad)
+ * Alineado al esquema definitivo de 11 tablas (database/docuflow_db.sql) con 3 roles: ADMIN, OPERADOR, CONSULTOR.
  */
 
 require_once __DIR__ . '/conexion.php';
 
 class Auth {
     private const TIEMPO_EXPIRACION_SEGUNDOS = 900; // 15 minutos de inactividad
+
+    /**
+     * Matriz de permisos funcionales por rol (sin tabla intermedia rol_permiso).
+     */
+    private const PERMISOS_POR_ROL = [
+        'ADMIN' => [
+            'USUARIOS_GESTIONAR',
+            'CATALOGOS_GESTIONAR',
+            'DOCUMENTOS_REGISTRAR',
+            'DOCUMENTOS_EDITAR',
+            'DOCUMENTOS_ANULAR',
+            'DOCUMENTOS_RESTAURAR',
+            'DOCUMENTOS_BUSCAR',
+            'DOCUMENTOS_DESCARGAR',
+            'RAG_CONSULTAR',
+            'AUDITORIA_CONSULTAR',
+            'ESTADISTICAS_VER',
+        ],
+        'OPERADOR' => [
+            'DOCUMENTOS_REGISTRAR',
+            'DOCUMENTOS_EDITAR',
+            'DOCUMENTOS_ANULAR',
+            'DOCUMENTOS_BUSCAR',
+            'DOCUMENTOS_DESCARGAR',
+            'RAG_CONSULTAR',
+            'AUDITORIA_CONSULTAR',
+            'ESTADISTICAS_VER',
+        ],
+        'CONSULTOR' => [
+            'DOCUMENTOS_BUSCAR',
+            'DOCUMENTOS_DESCARGAR',
+            'RAG_CONSULTAR',
+            'ESTADISTICAS_VER',
+        ],
+    ];
 
     /**
      * Inicia una sesión PHP segura con flags HttpOnly y SameSite=Lax.
@@ -17,16 +52,21 @@ class Auth {
             ini_set('session.cookie_httponly', '1');
             ini_set('session.cookie_samesite', 'Lax');
             ini_set('session.use_only_cookies', '1');
-            
-            // Si el sitio corre bajo HTTPS, asegurar la cookie
+
             if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
                 ini_set('session.cookie_secure', '1');
+            }
+
+            // Fallback seguro si session.save_path (ej. C:\xampp\tmp) no es escribible
+            $savePath = session_save_path();
+            if (empty($savePath) || !is_dir($savePath) || !is_writable($savePath)) {
+                session_save_path(sys_get_temp_dir());
             }
 
             session_start();
         }
 
-        // Control de expiración por inactividad
+        // Control de expiración por inactividad (15 minutos)
         if (isset($_SESSION['ultimo_acceso'])) {
             if ((time() - $_SESSION['ultimo_acceso']) > self::TIEMPO_EXPIRACION_SEGUNDOS) {
                 self::cerrarSesion();
@@ -60,25 +100,36 @@ class Auth {
     }
 
     /**
-     * Establece los datos del usuario en la sesión PHP.
+     * Devuelve los permisos asociados al código de rol (ADMIN, OPERADOR, CONSULTOR).
+     */
+    public static function permisosParaRol(string $rolCodigo): array {
+        $codigo = strtoupper(trim($rolCodigo));
+        return self::PERMISOS_POR_ROL[$codigo] ?? [];
+    }
+
+    /**
+     * Establece los datos del usuario en la sesión PHP y regenera el ID de sesión.
      */
     public static function establecerUsuario(array $datosUsuario, array $permisos = []): void {
         self::iniciarSesion();
         session_regenerate_id(true);
+
+        $rolCodigo = strtoupper(trim($datosUsuario['rol_codigo'] ?? ''));
+        $listaPermisos = !empty($permisos) ? $permisos : self::permisosParaRol($rolCodigo);
 
         $_SESSION['usuario'] = [
             'id'                 => (int)$datosUsuario['id'],
             'nombre'             => $datosUsuario['nombre'],
             'email'              => $datosUsuario['email'],
             'rol_id'             => (int)$datosUsuario['rol_id'],
-            'rol_codigo'         => $datosUsuario['rol_codigo'],
+            'rol_codigo'         => $rolCodigo,
             'rol_nombre'         => $datosUsuario['rol_nombre'],
             'dependencia_id'     => (int)$datosUsuario['dependencia_id'],
             'dependencia_nombre' => $datosUsuario['dependencia_nombre'],
-            'permisos'           => $permisos
+            'permisos'           => $listaPermisos
         ];
         $_SESSION['ultimo_acceso'] = time();
-        self::obtenerCsrfToken(); // Generar token CSRF para la sesión
+        self::obtenerCsrfToken();
     }
 
     /**
@@ -127,28 +178,15 @@ class Auth {
     }
 
     /**
-     * Carga los códigos de permisos asociados a un rol desde la base de datos.
-     */
-    public static function cargarPermisosRol(int $rolId, PDO $pdo): array {
-        $stmt = $pdo->prepare("
-            SELECT p.codigo
-            FROM rol_permiso rp
-            JOIN permisos p ON p.id = rp.permiso_id
-            WHERE rp.rol_id = :rol_id
-        ");
-        $stmt->execute(['rol_id' => $rolId]);
-        return $stmt->fetchAll(PDO::FETCH_COLUMN) ?: [];
-    }
-
-    /**
      * Verifica si el usuario autenticado cuenta con un permiso específico.
      */
     public static function tienePermiso(string $codigoPermiso): bool {
         $u = self::usuario();
-        if (!$u || empty($u['permisos'])) {
+        if (!$u) {
             return false;
         }
-        return in_array($codigoPermiso, $u['permisos'], true);
+        $permisos = $u['permisos'] ?? self::permisosParaRol($u['rol_codigo'] ?? '');
+        return in_array($codigoPermiso, $permisos, true);
     }
 
     /**
@@ -162,6 +200,26 @@ class Auth {
                 'ok'      => false,
                 'status'  => 401,
                 'message' => 'No autorizado. Debe iniciar sesión para realizar esta operación.'
+            ], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        return $u;
+    }
+
+    /**
+     * Exige que el usuario tenga uno de los roles permitidos (ADMIN, OPERADOR, CONSULTOR).
+     */
+    public static function requireRole(array $rolesPermitidos): array {
+        $u = self::requerirAutenticacion();
+        $rol = strtoupper($u['rol_codigo'] ?? '');
+        $permitidos = array_map('strtoupper', $rolesPermitidos);
+
+        if (!in_array($rol, $permitidos, true)) {
+            http_response_code(403);
+            echo json_encode([
+                'ok'      => false,
+                'status'  => 403,
+                'message' => "Acceso denegado. Su rol ({$rol}) no está autorizado para esta operación."
             ], JSON_UNESCAPED_UNICODE);
             exit;
         }
@@ -187,95 +245,58 @@ class Auth {
 }
 
 /**
- * Servicio Centralizado de Autorización y Permisos Documentales
- * Aplica rigurosamente la matriz de los 5 roles y restricciones de confidencialidad y ámbito.
+ * Servicio Centralizado de Autorización Documental en 3 Dimensiones (Rol / Dependencia / Confidencialidad)
+ * - ADMIN: acceso total (incluye papelera y restauración).
+ * - OPERADOR y CONSULTOR: acceden a documentos vigentes 'publico' o los de su propia dependencia_id;
+ *   cualquier documento 'interno' o 'confidencial' de otra dependencia devuelve 403 Forbidden.
  */
 class DocumentoPermisos {
 
     /**
-     * Determina si el usuario puede consultar un documento específico.
+     * Control 3D centralizado: verifica si el usuario puede acceder (ver/descargar) a un documento.
      */
-    public static function puedeConsultar(array $usuario, array $doc): bool {
-        if (($doc['estado_documental'] ?? 'vigente') === 'anulado') {
+    public static function canAccessDocument(array $usuario, array $doc): bool {
+        $rol = strtoupper($usuario['rol_codigo'] ?? '');
+
+        if ($rol === 'ADMIN') {
+            return true;
+        }
+
+        // Documentos anulados o eliminados lógicamente solo son visibles para ADMIN (Papelera)
+        if (($doc['estado_documental'] ?? 'vigente') === 'anulado' || !empty($doc['deleted_at'])) {
             return false;
         }
 
-        $rol = $usuario['rol_codigo'] ?? '';
-        switch ($rol) {
-            case 'ADM':
-                // ADM: sin contenido documental por defecto
-                return false;
-            case 'OPE':
-                // OPE: exclusivamente sobre documentos propios
-                return (int)$doc['usuario_id'] === (int)$usuario['id'];
-            case 'GES':
-                // GES: exclusivamente sobre documentos de su dependencia
-                return (int)$doc['dependencia_id'] === (int)$usuario['dependencia_id'];
-            case 'CON':
-                // CON: debe cumplir tanto el filtro de dependencia como el de confidencialidad (publico/interno)
-                $conf = strtolower($doc['nivel_confidencialidad'] ?? 'interno');
-                $permitida = in_array($conf, ['publico', 'interno'], true);
-                return ((int)$doc['dependencia_id'] === (int)$usuario['dependencia_id']) && $permitida;
-            case 'AUD':
-                // AUD: consulta de metadatos permitida para fines de auditoría
-                return true;
-            default:
-                return false;
+        $conf = strtolower($doc['nivel_confidencialidad'] ?? 'interno');
+        $mismaDependencia = (int)($doc['dependencia_id'] ?? 0) === (int)($usuario['dependencia_id'] ?? -1);
+
+        if ($rol === 'OPERADOR' || $rol === 'CONSULTOR') {
+            return ($conf === 'publico') || $mismaDependencia;
         }
+
+        return false;
     }
 
-    /**
-     * Determina si el usuario puede descargar el archivo físico de un documento.
-     */
+    public static function puedeConsultar(array $usuario, array $doc): bool {
+        return self::canAccessDocument($usuario, $doc);
+    }
+
     public static function puedeDescargar(array $usuario, array $doc): bool {
         if (!Auth::tienePermiso('DOCUMENTOS_DESCARGAR')) {
             return false;
         }
-
-        // Documentos anulados se excluyen de descarga operativa
-        if (($doc['estado_documental'] ?? 'vigente') === 'anulado') {
-            return false;
-        }
-
-        $rol = $usuario['rol_codigo'] ?? '';
-        switch ($rol) {
-            case 'ADM':
-                // ADM: no accede a descargas de contenido documental por defecto
-                return false;
-            case 'AUD':
-                // AUD: inspecciona metadatos y auditoría; sin descargar contenido documental
-                return false;
-            case 'OPE':
-                // OPE: no debe descargar documentos ajenos aunque pertenezcan a su dependencia
-                return (int)$doc['usuario_id'] === (int)$usuario['id'];
-            case 'GES':
-                // GES: no debe administrar ni descargar documentos de otras dependencias
-                return (int)$doc['dependencia_id'] === (int)$usuario['dependencia_id'];
-            case 'CON':
-                // CON: debe pertenecer a su dependencia y no ser confidencial
-                $conf = strtolower($doc['nivel_confidencialidad'] ?? 'interno');
-                $permitida = in_array($conf, ['publico', 'interno'], true);
-                return ((int)$doc['dependencia_id'] === (int)$usuario['dependencia_id']) && $permitida;
-            default:
-                return false;
-        }
+        return self::canAccessDocument($usuario, $doc);
     }
 
-    /**
-     * Determina si el usuario puede registrar un documento en una dependencia dada.
-     */
     public static function puedeRegistrar(array $usuario, ?int $dependenciaId = null): bool {
         if (!Auth::tienePermiso('DOCUMENTOS_REGISTRAR')) {
             return false;
         }
-        $rol = $usuario['rol_codigo'] ?? '';
-        if ($rol === 'OPE') {
-            if ($dependenciaId !== null && (int)$dependenciaId !== (int)$usuario['dependencia_id']) {
-                return false;
-            }
+        $rol = strtoupper($usuario['rol_codigo'] ?? '');
+        if ($rol === 'ADMIN') {
             return true;
         }
-        if ($rol === 'GES') {
+        if ($rol === 'OPERADOR') {
             if ($dependenciaId !== null && (int)$dependenciaId !== (int)$usuario['dependencia_id']) {
                 return false;
             }
@@ -284,156 +305,103 @@ class DocumentoPermisos {
         return false;
     }
 
-    /**
-     * Determina si el usuario puede anular un documento.
-     */
+    public static function puedeEditar(array $usuario, array $doc): bool {
+        if (!Auth::tienePermiso('DOCUMENTOS_EDITAR')) {
+            return false;
+        }
+        $rol = strtoupper($usuario['rol_codigo'] ?? '');
+        if ($rol === 'ADMIN') {
+            return true;
+        }
+        if ($rol === 'OPERADOR') {
+            return (int)$doc['dependencia_id'] === (int)$usuario['dependencia_id']
+                && ($doc['estado_documental'] ?? 'vigente') === 'vigente'
+                && empty($doc['deleted_at']);
+        }
+        return false;
+    }
+
     public static function puedeAnular(array $usuario, array $doc): bool {
         if (!Auth::tienePermiso('DOCUMENTOS_ANULAR')) {
             return false;
         }
-        $rol = $usuario['rol_codigo'] ?? '';
-        if ($rol === 'GES') {
+        $rol = strtoupper($usuario['rol_codigo'] ?? '');
+        if ($rol === 'ADMIN') {
+            return true;
+        }
+        if ($rol === 'OPERADOR') {
             return (int)$doc['dependencia_id'] === (int)$usuario['dependencia_id'];
         }
         return false;
     }
 
-    /**
-     * Determina si el usuario puede consultar la bitácora de auditoría.
-     */
+    public static function puedeRestaurar(array $usuario): bool {
+        return strtoupper($usuario['rol_codigo'] ?? '') === 'ADMIN';
+    }
+
     public static function puedeConsultarAuditoria(array $usuario): bool {
-        if (!Auth::tienePermiso('AUDITORIA_CONSULTAR')) {
-            return false;
-        }
-        $rol = $usuario['rol_codigo'] ?? '';
-        // Solo AUD, GES y ADM están autorizados a consultar auditoría según su ámbito
-        return in_array($rol, ['AUD', 'GES', 'ADM'], true);
+        $rol = strtoupper($usuario['rol_codigo'] ?? '');
+        return in_array($rol, ['ADMIN', 'OPERADOR'], true);
     }
 
-    /**
-     * Determina si el usuario puede consultar el resumen de estadísticas.
-     */
     public static function puedeConsultarEstadisticas(array $usuario): bool {
-        if (!Auth::tienePermiso('ESTADISTICAS_VER')) {
-            return false;
-        }
-        $rol = $usuario['rol_codigo'] ?? '';
-        // CON no tiene autorización para métricas estadísticas operativas
-        if ($rol === 'CON') {
-            return false;
-        }
-        return in_array($rol, ['OPE', 'GES', 'ADM', 'AUD'], true);
+        $rol = strtoupper($usuario['rol_codigo'] ?? '');
+        return in_array($rol, ['ADMIN', 'OPERADOR', 'CONSULTOR'], true);
     }
 
     /**
-     * Genera la cláusula SQL WHERE y parámetros PDO para filtrar listados según el rol y ámbito.
+     * Genera la cláusula SQL WHERE y parámetros PDO para filtrar listados según control 3D.
      */
-    public static function obtenerFiltroDocumentosSQL(array $usuario, string $alias = 'd'): array {
-        $rol = $usuario['rol_codigo'] ?? '';
-        $sql = " AND {$alias}.estado_documental = 'vigente' ";
+    public static function obtenerFiltroDocumentosSQL(array $usuario, string $alias = 'd', bool $verPapelera = false): array {
+        $rol = strtoupper($usuario['rol_codigo'] ?? '');
         $params = [];
 
-        switch ($rol) {
-            case 'OPE':
-                // OPE ve únicamente sus propios documentos
-                $sql .= " AND {$alias}.usuario_id = :scope_uid ";
-                $params['scope_uid'] = (int)$usuario['id'];
-                break;
-            case 'GES':
-                // GES ve los documentos de su dependencia
-                $sql .= " AND {$alias}.dependencia_id = :scope_dep ";
-                $params['scope_dep'] = (int)$usuario['dependencia_id'];
-                break;
-            case 'CON':
-                // CON ve documentos de su dependencia y con confidencialidad permitida
-                $sql .= " AND {$alias}.dependencia_id = :scope_dep AND {$alias}.nivel_confidencialidad IN ('publico', 'interno') ";
-                $params['scope_dep'] = (int)$usuario['dependencia_id'];
-                break;
-            case 'AUD':
-                // AUD ve metadatos de los documentos vigentes para auditoría
-                break;
-            case 'ADM':
-            default:
-                // ADM no tiene acceso a contenido documental por defecto
-                $sql .= " AND 1=0 ";
-                break;
+        if ($rol === 'ADMIN') {
+            if ($verPapelera) {
+                $sql = " AND ({$alias}.deleted_at IS NOT NULL OR {$alias}.estado_documental = 'anulado') ";
+            } else {
+                $sql = " AND {$alias}.deleted_at IS NULL AND {$alias}.estado_documental = 'vigente' ";
+            }
+            return ['sql' => $sql, 'params' => $params];
+        }
+
+        // OPERADOR y CONSULTOR: solo documentos vigentes y no eliminados, públicos o de su propia dependencia
+        $sql = " AND {$alias}.deleted_at IS NULL AND {$alias}.estado_documental = 'vigente' ";
+        if ($rol === 'OPERADOR' || $rol === 'CONSULTOR') {
+            $sql .= " AND ({$alias}.nivel_confidencialidad = 'publico' OR {$alias}.dependencia_id = :scope_dep) ";
+            $params['scope_dep'] = (int)$usuario['dependencia_id'];
+        } else {
+            $sql .= " AND 1=0 ";
         }
 
         return ['sql' => $sql, 'params' => $params];
     }
 
     /**
-     * Genera la cláusula SQL WHERE y parámetros PDO para el Chatbot contextual.
+     * Genera la cláusula SQL WHERE y parámetros PDO para consultas contextuales (chat/búsqueda).
      */
     public static function obtenerFiltroChatbotSQL(array $usuario, string $alias = 'd'): array {
-        if (!Auth::tienePermiso('RAG_CONSULTAR')) {
-            return ['sql' => " AND 1=0 ", 'params' => []];
-        }
-
-        $rol = $usuario['rol_codigo'] ?? '';
-        $sql = " AND {$alias}.estado_documental = 'vigente' ";
-        $params = [];
-
-        switch ($rol) {
-            case 'OPE':
-                // OPE solo consulta sobre sus propios documentos
-                $sql .= " AND {$alias}.usuario_id = :chat_scope_uid ";
-                $params['chat_scope_uid'] = (int)$usuario['id'];
-                break;
-            case 'GES':
-                // GES solo consulta sobre documentos de su dependencia
-                $sql .= " AND {$alias}.dependencia_id = :chat_scope_dep ";
-                $params['chat_scope_dep'] = (int)$usuario['dependencia_id'];
-                break;
-            case 'CON':
-                // CON consulta sobre su dependencia y documentos no confidenciales
-                $sql .= " AND {$alias}.dependencia_id = :chat_scope_dep AND {$alias}.nivel_confidencialidad IN ('publico', 'interno') ";
-                $params['chat_scope_dep'] = (int)$usuario['dependencia_id'];
-                break;
-            case 'ADM':
-            case 'AUD':
-            default:
-                // ADM y AUD no tienen búsqueda de contenido documental
-                $sql .= " AND 1=0 ";
-                break;
-        }
-
-        return ['sql' => $sql, 'params' => $params];
+        return self::obtenerFiltroDocumentosSQL($usuario, $alias, false);
     }
 
     /**
      * Genera la cláusula SQL WHERE y parámetros PDO para Auditoría según el rol.
      */
     public static function obtenerFiltroAuditoriaSQL(array $usuario, string $alias = 'a'): array {
-        if (!Auth::tienePermiso('AUDITORIA_CONSULTAR')) {
-            return ['sql' => " 1=0 ", 'params' => []];
-        }
-
-        $rol = $usuario['rol_codigo'] ?? '';
+        $rol = strtoupper($usuario['rol_codigo'] ?? '');
         $params = [];
 
-        switch ($rol) {
-            case 'AUD':
-                // AUD consulta todas las trazas del sistema
-                $sql = " 1=1 ";
-                break;
-            case 'ADM':
-                // ADM: solo eventos técnicos/administrativos o sin documento asociado
-                $sql = " ({$alias}.documento_id IS NULL OR {$alias}.accion IN ('LOGIN', 'LOGOUT', 'USUARIO_CREADO', 'USUARIO_MODIFICADO', 'INSERCION_SQL_DEMO')) ";
-                break;
-            case 'GES':
-                // GES: operaciones sobre documentos de su dependencia o usuarios de su dependencia
-                $sql = " ({$alias}.documento_id IN (SELECT id FROM documentos WHERE dependencia_id = :aud_dep) OR {$alias}.usuario_id IN (SELECT id FROM usuarios WHERE dependencia_id = :aud_dep_u)) ";
-                $params['aud_dep'] = (int)$usuario['dependencia_id'];
-                $params['aud_dep_u'] = (int)$usuario['dependencia_id'];
-                break;
-            case 'OPE':
-            case 'CON':
-            default:
-                $sql = " 1=0 ";
-                break;
+        if ($rol === 'ADMIN') {
+            return ['sql' => " 1=1 ", 'params' => []];
         }
 
-        return ['sql' => $sql, 'params' => $params];
+        if ($rol === 'OPERADOR') {
+            $sql = " ({$alias}.documento_id IN (SELECT id FROM documentos WHERE dependencia_id = :aud_dep) OR {$alias}.usuario_id = :aud_uid) ";
+            $params['aud_dep'] = (int)$usuario['dependencia_id'];
+            $params['aud_uid'] = (int)$usuario['id'];
+            return ['sql' => $sql, 'params' => $params];
+        }
+
+        return ['sql' => " 1=0 ", 'params' => []];
     }
 }

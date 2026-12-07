@@ -1,8 +1,8 @@
 <?php
 /**
- * API de Asistente de Consulta Contextual - DocuFlow AI
- * Búsqueda de coincidencia textual sobre chunks_documento y metadatos_documento en MySQL 3307
- * Filtrado estricto por ámbito de usuario, dependencia y nivel de confidencialidad
+ * API de Consulta Contextual (Línea Base SQL) - DocuFlow AI
+ * Búsqueda textual sobre chunks_documento y metadatos_documento en MySQL (esquema definitivo)
+ * Registra la consulta en consultas_rag y auditoria_acciones.
  */
 
 header('Content-Type: application/json; charset=utf-8');
@@ -33,18 +33,16 @@ if (empty($query)) {
 }
 
 try {
+    $inicioMs = microtime(true);
     $pdo = Database::conectar();
     Auth::iniciarSesion();
 
-    // 1. Validar sesión y permiso específico
     $usuario = Auth::requerirPermiso('RAG_CONSULTAR');
 
-    // 2. Obtener filtro SQL estricto según rol, dependencia y confidencialidad
     $filtroScope = DocumentoPermisos::obtenerFiltroChatbotSQL($usuario, 'd');
     $whereScope = $filtroScope['sql'];
     $params = $filtroScope['params'];
 
-    // 3. Procesar términos de búsqueda para consulta parametrizada
     $terminos = preg_split('/\s+/', $query);
     $condicionesTerminos = [];
 
@@ -54,10 +52,12 @@ try {
         if (mb_strlen($termLimpio) > 2) {
             $cKey = "c_term_" . $paramIndex;
             $mKey = "m_term_" . $paramIndex;
+            $pKey = "p_term_" . $paramIndex;
             $dKey = "d_term_" . $paramIndex;
-            $condicionesTerminos[] = "(c.contenido_texto LIKE :$cKey OR m.asunto LIKE :$mKey OR d.codigo_doc LIKE :$dKey)";
+            $condicionesTerminos[] = "(c.contenido_texto LIKE :$cKey OR m.asunto LIKE :$mKey OR m.palabras_clave LIKE :$pKey OR d.codigo_doc LIKE :$dKey)";
             $params[$cKey] = "%$termLimpio%";
             $params[$mKey] = "%$termLimpio%";
+            $params[$pKey] = "%$termLimpio%";
             $params[$dKey] = "%$termLimpio%";
             $paramIndex++;
         }
@@ -65,10 +65,9 @@ try {
 
     $whereTerms = !empty($condicionesTerminos) ? " AND (" . implode(' OR ', $condicionesTerminos) . ") " : "";
 
-    // 4. Consulta contextual acotada exclusivamente a documentos autorizados
     $stmt = $pdo->prepare("
         SELECT d.id, d.codigo_doc, d.nombre_original,
-               m.asunto, m.resumen_contenido,
+               m.asunto, m.palabras_clave,
                c.contenido_texto,
                COALESCE(t.nombre, 'General') AS tipo_doc
         FROM documentos d
@@ -91,21 +90,35 @@ try {
         }, $coincidencias);
 
         $primer = $coincidencias[0];
-        $answer = "Coincidencia contextual autorizada en el expediente <strong>" . htmlspecialchars($primer['codigo_doc']) . "</strong> (" . htmlspecialchars($primer['tipo_doc']) . ").<br>"
+        $answer = "Coincidencia autorizada en el expediente <strong>" . htmlspecialchars($primer['codigo_doc'] ?? 'SIN-CODIGO') . "</strong> (" . htmlspecialchars($primer['tipo_doc']) . ").<br>"
                 . "<em>Asunto:</em> " . htmlspecialchars($primer['asunto'] ?? 'No especificado') . ".<br>"
-                . "<span class='text-xs text-brand-400'>Búsqueda contextual en base de datos MySQL (puerto 3307).</span>";
+                . "<span class='text-xs text-brand-400'>Búsqueda textual convencional en MySQL (línea base).</span>";
     } else {
         $answer = "No se encontraron expedientes autorizados coincidentes para <em>\"" . htmlspecialchars($query) . "\"</em> dentro de su ámbito (" . htmlspecialchars($usuario['rol_codigo']) . " - " . htmlspecialchars($usuario['dependencia_nombre']) . ").";
     }
 
-    // Registrar en auditoria_acciones sin exponer texto sensible
+    $tiempoMs = (int)round((microtime(true) - $inicioMs) * 1000);
+
+    // Registrar en consultas_rag (tabla nueva del esquema definitivo)
+    $stmtRag = $pdo->prepare("
+        INSERT INTO consultas_rag (usuario_id, pregunta, respuesta, fuentes_json, tiempo_respuesta_ms)
+        VALUES (:uid, :pregunta, :respuesta, :fuentes, :tiempo)
+    ");
+    $stmtRag->execute([
+        'uid'       => (int)$usuario['id'],
+        'pregunta'  => $query,
+        'respuesta' => strip_tags($answer),
+        'fuentes'   => json_encode($fuentes, JSON_UNESCAPED_UNICODE),
+        'tiempo'    => $tiempoMs
+    ]);
+
     DocuFlowDB::registrarAuditoria(
         (int)$usuario['id'],
         !empty($coincidencias) ? (int)$coincidencias[0]['id'] : null,
         'DOCUMENTO_CONSULTADO',
         [
-            'canal'            => 'asistente_contextual',
-            'coincidencias'    => count($coincidencias)
+            'canal'         => 'busqueda_contextual_sql',
+            'coincidencias' => count($coincidencias)
         ]
     );
 
@@ -114,9 +127,9 @@ try {
         'ok'     => true,
         'status' => 200,
         'data'   => [
-            'answer'     => $answer,
-            'fuentes'    => $fuentes,
-            'confidence' => !empty($coincidencias) ? 0.94 : 0.0
+            'answer'              => $answer,
+            'fuentes'             => $fuentes,
+            'tiempo_respuesta_ms' => $tiempoMs
         ]
     ], JSON_UNESCAPED_UNICODE);
 
@@ -126,6 +139,6 @@ try {
     echo json_encode([
         'ok'      => false,
         'status'  => 500,
-        'message' => 'Error interno al consultar el asistente contextual.'
+        'message' => 'Error interno al consultar el repositorio.'
     ], JSON_UNESCAPED_UNICODE);
 }
