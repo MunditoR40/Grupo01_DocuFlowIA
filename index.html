@@ -156,7 +156,7 @@
                                     <i class="fa-solid fa-magnifying-glass"></i>
                                 </div>
                                 <input id="hero-quick-search" type="text"
-                                    placeholder="Búsqueda rápida simulada (Ej: Oficio RRHH, Contrato, Directiva)..."
+                                    placeholder="Buscar documentos públicos (Ej: Oficio, Memorando, Contrato, Resolución)..."
                                     oninput="handleHeroQuickSearch(this.value)"
                                     class="w-full bg-transparent py-2.5 text-sm text-gray-800 dark:text-gray-100 placeholder-gray-400 outline-none">
                                 <button onclick="triggerQuickSearchAlert()"
@@ -168,8 +168,7 @@
                             <!-- Contenedor de Resultados de Búsqueda Rápida Dinámico -->
                             <div id="quick-search-results"
                                 class="hidden-view mt-2 text-left bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xl p-3 animate-fade-in text-xs space-y-2">
-                                <div class="text-[11px] font-bold text-gray-400 uppercase tracking-wider">Resultados en
-                                    Repositorio RAG:</div>
+                                <div class="text-[11px] font-bold text-gray-400 uppercase tracking-wider">Resultados en Repositorio Público (MySQL):</div>
                                 <div id="quick-search-list" class="space-y-1.5"></div>
                             </div>
                         </div>
@@ -236,7 +235,7 @@
                                     <div
                                         class="flex items-center gap-2 pt-1 text-[11px] text-gray-500 dark:text-gray-400">
                                         <i class="fa-solid fa-bolt text-amber-500"></i>
-                                        <span>Procesado mediante simulación Client-Side en 2000ms</span>
+                                        <span>Arquitectura Cliente-Servidor • PHP MVC + MySQL</span>
                                     </div>
                                 </div>
                             </div>
@@ -261,8 +260,8 @@
                                     <i class="fa-solid fa-shield-halved"></i>
                                 </div>
                                 <div>
-                                    <div class="text-[11px] font-bold">Auth Simulado</div>
-                                    <div class="text-[10px] text-gray-500 dark:text-gray-400">JWT Token en Storage</div>
+                                    <div class="text-[11px] font-bold">Sesión Segura</div>
+                                    <div class="text-[10px] text-gray-500 dark:text-gray-400">Cookies HttpOnly + RBAC 3D</div>
                                 </div>
                             </div>
 
@@ -455,11 +454,11 @@
                         <ul class="text-xs text-gray-600 dark:text-gray-400 space-y-1.5">
                             <li class="font-semibold text-brand-600 dark:text-brand-400"><i
                                     class="fa-solid fa-users mr-1.5"></i>Grupo 01</li>
-                            <li><strong>•</strong> Gutierrez Alegre Diego Sebastian - <strong>0202414017</strong></li>
+                            <li><strong>•</strong> Gutiérrez Alegre Diego Sebastián - <strong>0202414017</strong></li>
                             <li><strong>•</strong> Lecca Tarazona Rodrigo Eli - <strong>0202414020</strong></li>
                             <li><strong>•</strong> Moreno Carranza Alyson Gianella - <strong>0202414030</strong></li>
-                            <li><strong>•</strong> Angel Edmundo Rojas León - <strong>0202414044 </strong></li>
-                            <li><strong>•</strong> Sanchez Portalino Myerling Mildret - <strong>0202414050 </strong>
+                            <li><strong>•</strong> Rojas León Angel Edmundo - <strong>0202414044</strong></li>
+                            <li><strong>•</strong> Sánchez Portalino Mayerling Mildret - <strong>0202414050</strong></li>
                             </li>
                         </ul>
                     </div>
@@ -469,13 +468,13 @@
                         <h5 class="text-xs font-bold text-gray-900 dark:text-white uppercase tracking-wider">Dirección
                             Académica</h5>
                         <ul class="text-xs text-gray-600 dark:text-gray-400 space-y-1.5">
-                            <li><strong>Docente Guía:</strong> Mg. Manrique Ronceros Mirko Martin</li>
+                            <li><strong>Docente:</strong> Dr. Manrique Ronceros Mirko</li>
                             <li><strong>Asignatura:</strong> Aplicaciones Distribuidas I</li>
-                            <li><strong>Unidad:</strong> Avance I Unidad</li>
+                            <li><strong>Unidad:</strong> Unidad II</li>
                             <li><strong>Escuela:</strong> Ing. de Sistemas e Informática</li>
                             <li><strong>Institución:</strong> Universidad Nacional del Santa</li>
-                            <li><strong>Tecnología:</strong> SPA • Vanilla JS • Tailwind</li>
-                            <li><strong>Arquitectura:</strong> 0% Backend (Simulado HTTP)</li>
+                            <li><strong>Tecnología:</strong> PHP MVC • MySQL • Tailwind JS</li>
+                            <li><strong>Arquitectura:</strong> Cliente-Servidor (PDO + MySQL)</li>
                         </ul>
                     </div>
 
@@ -485,13 +484,13 @@
                             Servicios</h5>
                         <div class="space-y-2 text-xs">
                             <div class="flex items-center justify-between p-2 rounded-lg bg-gray-100 dark:bg-slate-900">
-                                <span class="text-gray-500">fakeFetch Mock Server:</span>
+                                <span class="text-gray-500">Backend PHP + MySQL:</span>
                                 <span class="text-emerald-500 font-bold flex items-center gap-1"><span
                                         class="w-2 h-2 rounded-full bg-emerald-500"></span> 200 OK</span>
                             </div>
                             <div class="flex items-center justify-between p-2 rounded-lg bg-gray-100 dark:bg-slate-900">
-                                <span class="text-gray-500">Client Router (History):</span>
-                                <span class="text-brand-500 font-bold">Activo</span>
+                                <span class="text-gray-500">Sesiones & RBAC 3D:</span>
+                                <span class="text-brand-500 font-bold">HttpOnly Activo</span>
                             </div>
                         </div>
                     </div>

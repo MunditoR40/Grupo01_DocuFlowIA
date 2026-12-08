@@ -648,7 +648,7 @@
                 <i id="chat-toggle-icon" class="fa-solid fa-robot"></i>
             </button>
             <div id="chat-window"
-                class="hidden-view absolute bottom-16 right-0 w-[360px] sm:w-[400px] h-[480px] bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-fade-in">
+                class="hidden-view absolute bottom-16 right-0 w-[calc(100vw-2rem)] sm:w-[400px] max-w-[400px] h-[460px] sm:h-[480px] bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-fade-in">
                 <div
                     class="p-4 bg-gradient-to-r from-brand-600 to-purple-600 text-white flex items-center justify-between">
                     <div class="flex items-center gap-3">
@@ -695,7 +695,7 @@
 
     <!-- Modal 1: Editar Metadatos -->
     <div id="modal-editar-doc" class="hidden-view fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-3xl w-full max-w-lg p-6 space-y-4 shadow-2xl">
+        <div class="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-3xl w-full max-w-lg max-h-[90vh] overflow-y-autop-6 space-y-4 shadow-2xl">
             <div class="flex items-center justify-between border-b border-gray-100 dark:border-slate-800 pb-3">
                 <h4 class="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
                     <i class="fa-solid fa-pen-to-square text-brand-500"></i> Editar Metadatos del Documento
@@ -714,7 +714,7 @@
                         <input id="edit-doc-fecha" type="date" class="w-full bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl px-3 py-2 outline-none">
                     </div>
                 </div>
-                <div class="grid grid-cols-3 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                         <label class="block text-[10px] font-bold uppercase text-gray-400 mb-1">Tipo</label>
                         <select id="edit-doc-tipo" class="w-full bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl px-2.5 py-2 outline-none"></select>
@@ -760,7 +760,7 @@
 
     <!-- Modal 2: Anular Documento (Papelera) -->
     <div id="modal-anular-doc" class="hidden-view fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-3xl w-full max-w-md p-6 space-y-4 shadow-2xl">
+        <div class="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-3xl w-full max-w-md max-h-[90vh] overflow-y-autop-6 space-y-4 shadow-2xl">
             <div class="flex items-center justify-between border-b border-gray-100 dark:border-slate-800 pb-3">
                 <h4 class="text-sm font-bold text-rose-600 dark:text-rose-400 flex items-center gap-2">
                     <i class="fa-solid fa-ban"></i> Anular Documento (Borrado Lógico)
@@ -785,7 +785,7 @@
 
     <!-- Modal 3: Historial / Línea de Tiempo del Expediente -->
     <div id="modal-historial-doc" class="hidden-view fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-3xl w-full max-w-xl p-6 space-y-4 shadow-2xl">
+        <div class="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-3xl w-full max-w-xl max-h-[90vh] overflow-y-autop-6 space-y-4 shadow-2xl">
             <div class="flex items-center justify-between border-b border-gray-100 dark:border-slate-800 pb-3">
                 <h4 class="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
                     <i class="fa-solid fa-clock-rotate-left text-indigo-500"></i> Historial del Expediente <span id="historial-doc-codigo" class="text-brand-500"></span>
@@ -798,7 +798,7 @@
 
     <!-- Modal 4: Crear / Editar Usuario (Solo ADMIN) -->
     <div id="modal-usuario" class="hidden-view fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-3xl w-full max-w-md p-6 space-y-4 shadow-2xl">
+        <div class="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-3xl w-full max-w-md max-h-[90vh] overflow-y-autop-6 space-y-4 shadow-2xl">
             <div class="flex items-center justify-between border-b border-gray-100 dark:border-slate-800 pb-3">
                 <h4 id="modal-usuario-titulo" class="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
                     <i class="fa-solid fa-user-plus text-brand-500"></i> Nuevo Usuario

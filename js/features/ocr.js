@@ -146,6 +146,36 @@ window.triggerProcessDocument = async function (forceError = false) {
 
         if (r.ok && r.status === 200) {
             const m = r.data.metadata;
+            const catalogos = window.__catalogosActivos || {};
+            const listaTipos = Array.isArray(catalogos.tipos_documento)
+                ? catalogos.tipos_documento
+                : (Array.isArray(catalogos.tipos) ? catalogos.tipos : []);
+            const listaCategorias = Array.isArray(catalogos.categorias) ? catalogos.categorias : [];
+
+            const tiposActivos = listaTipos.filter(t => Number(t.activo ?? 1) === 1);
+            const categoriasActivas = listaCategorias.filter(c => Number(c.activo ?? 1) === 1);
+
+            const opcionesTipoHtml = tiposActivos.length > 0
+                ? tiposActivos.map(t => {
+                    const isSelected = (m.tipo && String(t.nombre).toLowerCase() === String(m.tipo).toLowerCase()) || String(t.id) === String(m.tipo_doc_id || '');
+                    return `<option value="${escapeHTML(String(t.id))}" ${isSelected ? 'selected' : ''}>${escapeHTML(t.nombre)}</option>`;
+                }).join('')
+                : `<option value="1" ${m.tipo === 'Oficio' ? 'selected' : ''}>Oficio</option>
+                   <option value="2" ${m.tipo === 'Memorando' ? 'selected' : ''}>Memorando</option>
+                   <option value="3" ${m.tipo === 'Contrato' ? 'selected' : ''}>Contrato</option>
+                   <option value="4" ${m.tipo === 'Resolución' ? 'selected' : ''}>Resolución</option>
+                   <option value="5" ${m.tipo === 'Informe' ? 'selected' : ''}>Informe</option>
+                   <option value="6" ${m.tipo === 'Solicitud' ? 'selected' : ''}>Solicitud</option>`;
+
+            const opcionesCategoriaHtml = categoriasActivas.length > 0
+                ? categoriasActivas.map((c, idx) => {
+                    const isSelected = (m.categoria && String(c.nombre).toLowerCase() === String(m.categoria).toLowerCase()) || String(c.id) === String(m.categoria_id || '') || (!m.categoria && !m.categoria_id && idx === 0);
+                    return `<option value="${escapeHTML(String(c.id))}" ${isSelected ? 'selected' : ''}>${escapeHTML(c.nombre)}</option>`;
+                }).join('')
+                : `<option value="1" selected>Administrativa</option>
+                   <option value="2">Académica</option>
+                   <option value="3">Laboral</option>
+                   <option value="4">Contractual</option>`;
             if (badge) {
                 badge.textContent = `200 OK (${m.confianza}% confianza)`;
                 badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400';
@@ -164,12 +194,7 @@ window.triggerProcessDocument = async function (forceError = false) {
                         <div class="p-2.5 bg-gray-50 dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700">
                             <label class="block text-[10px] font-bold uppercase text-gray-400 mb-1">Tipo de Documento</label>
                             <select id="edit-meta-tipo" class="w-full bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-lg p-1.5 text-xs font-bold text-gray-900 dark:text-white outline-none focus:ring-1 focus:ring-brand-500">
-                                <option value="1" ${m.tipo === 'Oficio' ? 'selected' : ''}>Oficio</option>
-                                <option value="2" ${m.tipo === 'Memorando' ? 'selected' : ''}>Memorando</option>
-                                <option value="3" ${m.tipo === 'Contrato' ? 'selected' : ''}>Contrato</option>
-                                <option value="4" ${m.tipo === 'Resolución' ? 'selected' : ''}>Resolución</option>
-                                <option value="5" ${m.tipo === 'Informe' ? 'selected' : ''}>Informe</option>
-                                <option value="6" ${m.tipo === 'Solicitud' ? 'selected' : ''}>Solicitud</option>
+                                ${opcionesTipoHtml}
                             </select>
                         </div>
                         <div class="p-2.5 bg-gray-50 dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700">
@@ -197,10 +222,7 @@ window.triggerProcessDocument = async function (forceError = false) {
                         <div class="p-2.5 bg-gray-50 dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700">
                             <label class="block text-[10px] font-bold uppercase text-gray-400 mb-1">Categoría</label>
                             <select id="edit-meta-categoria" class="w-full bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-lg p-1.5 text-xs font-semibold text-gray-800 dark:text-gray-200 outline-none focus:ring-1 focus:ring-brand-500">
-                                <option value="1" selected>Administrativa</option>
-                                <option value="2">Académica</option>
-                                <option value="3">Laboral</option>
-                                <option value="4">Contractual</option>
+                                ${opcionesCategoriaHtml}
                             </select>
                         </div>
                         <div class="p-2.5 bg-gray-50 dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700">
