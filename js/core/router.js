@@ -9,12 +9,13 @@
 // 4. ROUTER CON SOPORTE MULTI-PÁGINA & SPA
 // ═══════════════════════════════════════════════════════
 const VIEWS = ['landing', 'login', 'dashboard'];
-const TABS = ['resumen', 'ocr', 'repositorio', 'auditoria'];
+const TABS = ['resumen', 'ocr', 'repositorio', 'auditoria', 'admin'];
 const TAB_TITLES = {
     resumen: 'Resumen General',
-    ocr: 'Centro OCR & Carga',
-    repositorio: 'Repositorio RAG',
-    auditoria: 'Auditoría & Logs'
+    ocr: 'Centro de Carga & Registro',
+    repositorio: 'Repositorio Documental',
+    auditoria: 'Auditoría & Logs',
+    admin: 'Administración'
 };
 
 /**
@@ -142,13 +143,15 @@ window.switchDashboardTab = function (tabName, syncUrl = true) {
         }
     });
 
-    // Carga de datos según la pestaña activa desde MySQL (Puerto 3307)
+    // Carga de datos según la pestaña activa desde MySQL
     if (tabName === 'repositorio' && typeof cargarDocumentosDesdeBD === 'function') {
         cargarDocumentosDesdeBD();
     } else if (tabName === 'auditoria' && typeof cargarAuditoriaDesdeBD === 'function') {
         cargarAuditoriaDesdeBD();
     } else if (tabName === 'resumen' && typeof cargarMetricasResumen === 'function') {
         cargarMetricasResumen();
+    } else if (tabName === 'admin' && typeof cargarPanelAdmin === 'function') {
+        cargarPanelAdmin();
     }
 
     // Actualizar URL hash si se solicita

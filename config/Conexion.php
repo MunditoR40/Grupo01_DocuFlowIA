@@ -1,78 +1,51 @@
 <?php
-declare(strict_types=1);
-
 /**
- * Conexión POO segura a MySQL mediante PDO.
- * DocuFlow AI - Backend Sprint 1
+ * Capa de Datos — Configuración y Conexión PDO Segura (Singleton)
+ * DocuFlow AI | PHP 8 Nativo + MySQL (Laragon)
  */
-class Conexion
-{
+
+if (!defined('DB_HOST'))    define('DB_HOST', '127.0.0.1');
+if (!defined('DB_PORT'))    define('DB_PORT', 3306);
+if (!defined('DB_NAME'))    define('DB_NAME', 'docuflow_db');
+if (!defined('DB_USER'))    define('DB_USER', 'root');
+if (!defined('DB_PASS'))    define('DB_PASS', '');
+if (!defined('DB_CHARSET')) define('DB_CHARSET', 'utf8mb4');
+
+class Conexion {
     private static ?PDO $instancia = null;
 
-    private string $host;
-    private int $port;
-    private string $dbName;
-    private string $user;
-    private string $pass;
-    private string $charset;
-
-    private function __construct()
-    {
-        $this->host    = getenv('DB_HOST') ?: '127.0.0.1';
-        $this->port    = (int)(getenv('DB_PORT') ?: 3306);
-        $this->dbName  = getenv('DB_NAME') ?: 'docuflow_db';
-        $this->user    = getenv('DB_USER') ?: 'root';
-        $this->pass    = getenv('DB_PASS') !== false ? (string)getenv('DB_PASS') : '';
-        $this->charset = 'utf8mb4';
-    }
-
-    private function __clone()
-    {
-    }
-
     /**
-     * Devuelve la instancia singleton de PDO lista para usar.
-     * Nunca expone detalles internos de MySQL al cliente.
-     *
-     * @throws RuntimeException Si falla la conexión a la base de datos.
+     * Obtiene la instancia PDO configurada con utf8mb4, excepciones y prepared statements reales.
      */
-    public static function obtenerConexion(): PDO
-    {
-        if (self::$instancia instanceof PDO) {
+    public static function conectar(bool $incluirDb = true): PDO {
+        if (self::$instancia !== null && $incluirDb) {
             return self::$instancia;
         }
-
-        $config = new self();
-        $dsn = sprintf(
-            'mysql:host=%s;port=%d;dbname=%s;charset=%s',
-            $config->host,
-            $config->port,
-            $config->dbName,
-            $config->charset
-        );
-
-        $opciones = [
-            PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-            PDO::ATTR_EMULATE_PREPARES   => false,
-        ];
 
         try {
-            $pdo = new PDO($dsn, $config->user, $config->pass, $opciones);
-            $pdo->exec('SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci');
-            self::$instancia = $pdo;
-            return self::$instancia;
+            $dsn = sprintf('mysql:host=%s;port=%d;charset=%s', DB_HOST, DB_PORT, DB_CHARSET);
+            if ($incluirDb && !empty(DB_NAME)) {
+                $dsn .= ';dbname=' . DB_NAME;
+            }
+
+            $pdo = new PDO($dsn, DB_USER, DB_PASS, [
+                PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                PDO::ATTR_EMULATE_PREPARES   => false,
+                PDO::MYSQL_ATTR_INIT_COMMAND => "SET NAMES '" . DB_CHARSET . "'"
+            ]);
+
+            if ($incluirDb) {
+                self::$instancia = $pdo;
+            }
+            return $pdo;
         } catch (PDOException $e) {
-            error_log('[DocuFlow][Conexion] Error de conexión MySQL: ' . $e->getMessage());
-            throw new RuntimeException('Error interno de conexión con el servidor de datos.', 500);
+            error_log('Error de conexión PDO (config/Conexion.php): ' . $e->getMessage());
+            throw $e;
         }
     }
 
-    /**
-     * Libera la conexión PDO actual.
-     */
-    public static function cerrar(): void
-    {
+    public static function desconectar(): void {
         self::$instancia = null;
     }
 }

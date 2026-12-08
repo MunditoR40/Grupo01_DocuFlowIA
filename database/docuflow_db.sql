@@ -174,10 +174,14 @@ INSERT INTO tipos_documento (id, nombre) VALUES
 INSERT INTO categorias (id, nombre) VALUES
     (1, 'Administrativa'), (2, 'Académica'), (3, 'Laboral'), (4, 'Contractual');
 
+-- Credenciales locales de demostración (NUNCA usar en producción):
+--   admin@docuflow.ai     / Admin2026!     (ADMIN - Sistemas)
+--   operador@docuflow.ai  / Operador2026!  (OPERADOR - RRHH)
+--   consultor@docuflow.ai / Consultor2026! (CONSULTOR - Logística)
 INSERT INTO usuarios (id, rol_id, dependencia_id, nombre, email, password) VALUES
-    (1, 1, 2, 'Administrador demo', 'admin@docuflow.ai', '$2y$12$v3.jEEB.VYvgD4vrtrioCOrdcZyHewUE1Zn1IVNpeOfpxsw5jTkjy'),
-    (2, 2, 1, 'Operador demo', 'operador@docuflow.ai', '$2y$12$A7zJmLwjn2WzrE32lDPAnemM1LqaRvuFa66XrGPfGEg6tEsvAuZB2'),
-    (3, 3, 3, 'Consultor demo', 'consultor@docuflow.ai', '$2y$12$3LhyYKgIVr0TL7Jc5ZF6bOJRfLIDV7uwV1Ldldb0AMD6YGpYQibSK');
+    (1, 1, 2, 'Administrador demo', 'admin@docuflow.ai', '$2y$12$U835GjIWeV.AWlydhy0R7.fkQpI.wk.7mRCSCIdtsmjZ0Kyx7Iec6'),
+    (2, 2, 1, 'Operador demo', 'operador@docuflow.ai', '$2y$12$gawMQPdQl9tDwfUXcuE7Q.ua8cGgTNP8RlKXSFgTO6VxJNgX3Hr1.'),
+    (3, 3, 3, 'Consultor demo', 'consultor@docuflow.ai', '$2y$12$oyctWYekHEWv8l2BhRbDXOsZTYfbeHkHwUs.fKo.EJR38Ys8ZKJ3i');
 
 -- Archivos provisionales. Las rutas, los tamaños y los hashes son sintéticos.
 INSERT INTO documentos (

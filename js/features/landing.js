@@ -1,61 +1,61 @@
 /* ==================================================================
-   DocuFlow AI — BÚSQUEDA RÁPIDA EN LANDING (Reactiva)
+   DocuFlow AI — BÚSQUEDA PÚBLICA EN LANDING (Conectada a MySQL)
    ------------------------------------------------------------------
-   Script clásico: las funciones y constantes de nivel superior quedan
-   disponibles de forma global para el resto de archivos y para los
-   atributos onclick/oninput del HTML.
+   Consulta exclusivamente documentos con nivel_confidencialidad = 'publico'
+   y deleted_at IS NULL mediante php/api/publico_buscar.php.
    ================================================================== */
 'use strict';
 
-// ═══════════════════════════════════════════════════════
-// 11. BÚSQUEDA RÁPIDA EN LANDING (Reactiva)
-// ═══════════════════════════════════════════════════════
-const MOCK_HERO_DOCS = [
-    { code: 'OFICIO-045-2024-UNS', title: 'Requerimiento Docente Semestral 2024-II', type: 'Oficio' },
-    { code: 'CONTRATO-012-MANT', title: 'Mantenimiento Preventivo de Datacenter', type: 'Contrato' },
-    { code: 'RESOLUCION-102-CU', title: 'Modernización de Sistemas de Archivo', type: 'Resolución' },
-    { code: 'DIRECTIVA-004-SGD', title: 'Lineamientos de Firma Digital Certificada', type: 'Directiva' }
-];
+let heroSearchTimer = null;
 
 window.handleHeroQuickSearch = (query) => {
     const list = document.getElementById('quick-search-list');
     const res = document.getElementById('quick-search-results');
-    const q = query.toLowerCase().trim();
+    const q = (query || '').trim();
+
+    if (!list || !res) return;
 
     if (!q) {
         res.classList.add('hidden-view');
         return;
     }
 
-    const matches = MOCK_HERO_DOCS.filter(d =>
-        d.code.toLowerCase().includes(q) ||
-        d.title.toLowerCase().includes(q) ||
-        d.type.toLowerCase().includes(q)
-    );
+    clearTimeout(heroSearchTimer);
+    heroSearchTimer = setTimeout(async () => {
+        list.innerHTML = `<p class="text-gray-400 py-1 text-xs"><i class="fa-solid fa-circle-notch fa-spin mr-1"></i> Buscando documentos públicos en MySQL...</p>`;
+        res.classList.remove('hidden-view');
 
-    if (matches.length === 0) {
-        list.innerHTML = `<p class="text-gray-400 py-1">No se encontraron expedientes con "${escapeHTML(query)}".</p>`;
-    } else {
-        list.innerHTML = matches.map(d => `
-            <div class="p-2 rounded-lg bg-gray-50 dark:bg-slate-800 flex items-center justify-between hover:bg-brand-50 dark:hover:bg-slate-700 cursor-pointer transition-colors" onclick="showToast('Expediente: ${d.code}', 'info')">
-                <div>
-                    <span class="font-bold text-gray-800 dark:text-gray-200 block">${d.code}</span>
-                    <span class="text-[10px] text-gray-400">${d.title}</span>
-                </div>
-                <span class="text-[10px] px-2 py-0.5 rounded bg-brand-100 dark:bg-brand-950 text-brand-600 dark:text-brand-300 font-bold">${d.type}</span>
-            </div>
-        `).join('');
-    }
+        try {
+            const response = await apiFetch('/api/publico/buscar?q=' + encodeURIComponent(q));
+            const matches = response.data || [];
 
-    res.classList.remove('hidden-view');
+            if (!Array.isArray(matches) || matches.length === 0) {
+                list.innerHTML = `<p class="text-gray-400 py-1">No se encontraron documentos públicos con "${escapeHTML(q)}".</p>`;
+            } else {
+                list.innerHTML = matches.map(d => `
+                    <div class="p-2.5 rounded-lg bg-gray-50 dark:bg-slate-800 flex items-center justify-between hover:bg-brand-50 dark:hover:bg-slate-700 cursor-pointer transition-colors"
+                         onclick="showToast('Documento público: ${escapeHTML(d.codigo_doc || '')} (${escapeHTML(d.dependencia || '')})', 'info')">
+                        <div class="min-w-0 pr-2">
+                            <span class="font-bold text-gray-800 dark:text-gray-200 block truncate">${escapeHTML(d.codigo_doc || 'SIN-CODIGO')}</span>
+                            <span class="text-[10px] text-gray-500 dark:text-gray-400 block truncate">${escapeHTML(d.asunto || d.nombre_original || '')}</span>
+                            <span class="text-[9px] text-emerald-600 dark:text-emerald-400 font-semibold">${escapeHTML(d.dependencia || '')} • Público</span>
+                        </div>
+                        <span class="text-[10px] px-2 py-0.5 rounded bg-brand-100 dark:bg-brand-950 text-brand-600 dark:text-brand-300 font-bold shrink-0">${escapeHTML(d.tipo_documento || 'General')}</span>
+                    </div>
+                `).join('');
+            }
+        } catch (err) {
+            list.innerHTML = `<p class="text-rose-400 py-1 text-xs">${escapeHTML(err.message || 'Error al consultar documentos públicos.')}</p>`;
+        }
+    }, 300);
 };
 
 window.triggerQuickSearchAlert = () => {
     const input = document.getElementById('hero-quick-search');
     if (input && input.value.trim()) {
-        showToast(`Búsqueda ejecutada para: "${input.value}"`, 'info');
+        window.handleHeroQuickSearch(input.value);
     } else {
-        showToast('Escribe un término para buscar en los documentos.', 'warning');
+        showToast('Escribe un término para buscar en los documentos públicos.', 'warning');
     }
 };
 

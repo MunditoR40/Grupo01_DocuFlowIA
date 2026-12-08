@@ -1,7 +1,7 @@
 <?php
 /**
  * Repositorio de consultas para DocuFlow AI
- * Mapeo directo a las 11 tablas del modelo de base de datos
+ * Mapeo directo a las 11 tablas del esquema definitivo (database/docuflow_db.sql)
  */
 
 require_once __DIR__ . '/conexion.php';
@@ -12,6 +12,7 @@ class DocuFlowDB {
      */
     public static function getUsuarios(): array {
         $sql = "SELECT u.id, u.nombre, u.email, u.activo,
+                       u.rol_id, u.dependencia_id,
                        r.codigo AS rol_codigo, r.nombre AS rol_nombre,
                        d.nombre AS dependencia_nombre,
                        u.created_at
@@ -23,39 +24,40 @@ class DocuFlowDB {
     }
 
     /**
-     * Obtiene el listado de documentos con tipo, usuario y metadatos.
+     * Obtiene el listado de documentos con tipo, categoría, usuario y metadatos.
      */
     public static function getDocumentos(): array {
         $sql = "SELECT doc.id, doc.codigo_doc, doc.nombre_original, doc.estado_documental,
-                       doc.nivel_confidencialidad, doc.created_at,
+                       doc.estado_proceso, doc.nivel_confidencialidad, doc.deleted_at,
+                       doc.created_at,
                        td.nombre AS tipo_documento,
+                       cat.nombre AS categoria,
                        u.nombre AS registrado_por,
                        dep.nombre AS dependencia,
-                       meta.asunto, meta.validado_humano
+                       meta.asunto, meta.palabras_clave, meta.validado_humano
                 FROM documentos doc
                 JOIN usuarios u ON u.id = doc.usuario_id
                 JOIN dependencias dep ON dep.id = doc.dependencia_id
                 LEFT JOIN tipos_documento td ON td.id = doc.tipo_doc_id
+                LEFT JOIN categorias cat ON cat.id = doc.categoria_id
                 LEFT JOIN metadatos_documento meta ON meta.documento_id = doc.id
+                WHERE doc.deleted_at IS NULL
                 ORDER BY doc.id DESC";
         return Database::conectar()->query($sql)->fetchAll();
     }
 
     /**
-     * Obtiene todos los roles y la cantidad de permisos asignados a cada uno.
+     * Obtiene los 3 roles definidos en el sistema (ADMIN, OPERADOR, CONSULTOR).
      */
-    public static function getRolesConPermisos(): array {
-        $sql = "SELECT r.id, r.codigo, r.nombre, r.descripcion,
-                       COUNT(rp.permiso_id) AS total_permisos
+    public static function getRoles(): array {
+        $sql = "SELECT r.id, r.codigo, r.nombre, r.descripcion
                 FROM roles r
-                LEFT JOIN rol_permiso rp ON rp.rol_id = r.id
-                GROUP BY r.id, r.codigo, r.nombre, r.descripcion
                 ORDER BY r.id ASC";
         return Database::conectar()->query($sql)->fetchAll();
     }
 
     /**
-     * Registra un evento en la tabla de auditoría_acciones.
+     * Registra un evento en la tabla auditoria_acciones.
      */
     public static function registrarAuditoria(?int $usuarioId, ?int $documentoId, string $accion, array $detalles = [], ?string $ip = null): bool {
         $sql = "INSERT INTO auditoria_acciones (usuario_id, documento_id, accion, detalles_json, direccion_ip)

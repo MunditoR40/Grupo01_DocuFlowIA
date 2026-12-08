@@ -83,16 +83,22 @@
                         <i class="fa-solid fa-shield-halved w-5 text-gray-400"></i>
                         <span>Auditoría & Logs</span>
                     </button>
+                    <button onclick="switchDashboardTab('admin')"
+                        class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors nav-link hidden-view"
+                        data-tab="admin">
+                        <i class="fa-solid fa-users-gear w-5 text-gray-400"></i>
+                        <span>Administración</span>
+                    </button>
                 </nav>
 
-                <!-- Estado del Servidor y Base de Datos MySQL 3307 -->
+                <!-- Estado del Servidor y Base de Datos MySQL -->
                 <div
                     class="p-3.5 rounded-2xl bg-gray-50 dark:bg-slate-800/60 border border-gray-200 dark:border-slate-700/60 space-y-2 text-xs">
                     <div class="flex items-center justify-between font-bold">
                         <span class="text-gray-500 dark:text-gray-400">Base de Datos:</span>
                         <span class="text-emerald-500 flex items-center gap-1">
                             <i class="fa-solid fa-circle text-[8px] animate-pulse"></i>
-                            <span>MySQL 3307</span>
+                            <span>MySQL Activo</span>
                         </span>
                     </div>
                     <div class="text-[11px] text-gray-500 dark:text-gray-400 font-mono">BD: docuflow_db</div>
@@ -178,6 +184,11 @@
                     class="mobile-tab-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold text-gray-600 dark:text-gray-400 bg-gray-100 dark:bg-slate-800 transition-colors"
                     data-tab="auditoria">
                     <i class="fa-solid fa-shield-halved mr-1 text-[10px]"></i>Auditoría
+                </button>
+                <button onclick="switchDashboardTab('admin')"
+                    class="mobile-tab-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold text-gray-600 dark:text-gray-400 bg-gray-100 dark:bg-slate-800 transition-colors hidden-view"
+                    data-tab="admin">
+                    <i class="fa-solid fa-users-gear mr-1 text-[10px]"></i>Admin
                 </button>
             </div>
 
@@ -328,7 +339,7 @@
                                         <h4 id="drop-title"
                                             class="text-base font-bold text-gray-800 dark:text-gray-200">Arrastra tu archivo aquí o <span
                                                 class="text-brand-600 dark:text-brand-400 underline">haz clic para explorar</span></h4>
-                                        <p class="text-xs text-gray-400">Formatos: PDF, PNG, JPG, DOCX (Máx. 25 MB)</p>
+                                        <p class="text-xs text-gray-400">Formatos: PDF, PNG, JPG, DOCX (Máx. 20 MB)</p>
                                     </div>
                                     <div id="file-preview-card"
                                         class="hidden-view inline-flex items-center gap-3 px-4 py-2 rounded-xl bg-gray-100 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-xs font-semibold animate-fade-in text-left">
@@ -340,11 +351,22 @@
                                     </div>
                                 </div>
                             </div>
+                            <!-- Vista previa en vivo (Split-Screen: PDF / Imagen) -->
+                            <div id="file-live-preview-wrapper"
+                                class="hidden-view rounded-3xl border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-sm">
+                                <div class="px-4 py-2.5 bg-gray-50 dark:bg-slate-800/70 border-b border-gray-200 dark:border-slate-800 flex items-center justify-between text-xs">
+                                    <span class="font-bold text-gray-700 dark:text-gray-200 flex items-center gap-2">
+                                        <i class="fa-solid fa-eye text-brand-500"></i> Vista Previa del Documento
+                                    </span>
+                                    <span id="preview-file-type" class="text-[10px] font-mono text-gray-400 uppercase"></span>
+                                </div>
+                                <div id="file-live-preview-content" class="h-[340px] bg-slate-100 dark:bg-slate-950 flex items-center justify-center overflow-hidden"></div>
+                            </div>
                             <div class="flex flex-col gap-3">
                                 <button id="btn-process" onclick="triggerProcessDocument()"
                                     class="w-full bg-gradient-to-r from-brand-600 via-indigo-600 to-purple-600 hover:from-brand-500 hover:to-purple-500 text-white font-bold py-4 rounded-2xl shadow-lg shadow-brand-500/25 hover:shadow-brand-500/40 hover:-translate-y-0.5 active:translate-y-0 transition-all flex items-center justify-center gap-3">
                                     <i class="fa-solid fa-bolt text-sm"></i>
-                                    <span>Procesar Documento con IA</span>
+                                    <span>Precargar Formulario de Registro</span>
                                 </button>
                                 <div class="text-center pt-1">
                                     <button onclick="triggerForcedError500()"
@@ -410,20 +432,26 @@
                 <!-- ═══════════════════════════════════════════════════════ -->
                 <!-- TAB 3: REPOSITORIO RAG (Conectado a MySQL docuflow_db)  -->
                 <!-- ═══════════════════════════════════════════════════════ -->
-                <div id="tab-repositorio" class="hidden-view space-y-8 animate-fade-in">
+                <div id="tab-repositorio" class="hidden-view space-y-6 animate-fade-in">
                     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                         <div class="space-y-1">
-                            <h3 class="text-2xl font-extrabold text-gray-900 dark:text-white">Repositorio Vectorial</h3>
-                            <p class="text-sm text-gray-500 dark:text-gray-400">Expedientes almacenados en docuflow_db con búsqueda en tiempo real.</p>
+                            <h3 class="text-2xl font-extrabold text-gray-900 dark:text-white flex items-center gap-2">
+                                <span id="repo-heading-title">Repositorio Documental</span>
+                                <span id="repo-papelera-badge" class="hidden-view px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-400">PAPELERA</span>
+                            </h3>
+                            <p class="text-sm text-gray-500 dark:text-gray-400">Expedientes almacenados en docuflow_db con filtros y control de acceso 3D.</p>
                         </div>
-                        <div class="flex items-center gap-2 w-full sm:w-auto">
-                            <div class="relative w-full sm:w-64">
-                                <input id="repo-search-input" type="text"
-                                    placeholder="Buscar por código, nombre o asunto..."
-                                    oninput="handleRepoFilter(this.value)"
-                                    class="w-full bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-xs outline-none focus:ring-2 focus:ring-brand-500/30 transition-all">
-                                <i class="fa-solid fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
-                            </div>
+                        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                            <button id="btn-toggle-papelera" onclick="toggleModoPapelera()"
+                                class="hidden-view px-3 py-2 rounded-xl border border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 text-xs font-bold hover:bg-rose-100 transition-colors flex items-center gap-1.5">
+                                <i class="fa-solid fa-trash-can"></i>
+                                <span id="btn-papelera-text">Ver Papelera</span>
+                            </button>
+                            <button onclick="exportarRepositorioCSV()"
+                                class="px-3 py-2 rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-100 transition-colors flex items-center gap-1.5">
+                                <i class="fa-solid fa-file-csv"></i>
+                                <span>Exportar CSV</span>
+                            </button>
                             <button onclick="cargarDocumentosDesdeBD(); showToast('Repositorio sincronizado con MySQL.', 'info');" title="Refrescar desde la Base de Datos"
                                 class="p-2.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-gray-600 dark:text-gray-300 hover:text-brand-500 transition-colors">
                                 <i class="fa-solid fa-rotate"></i>
@@ -431,9 +459,34 @@
                         </div>
                     </div>
 
+                    <!-- Barra de Filtros Avanzados -->
+                    <div class="glass-card p-4 rounded-2xl border border-gray-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+                        <div class="relative lg:col-span-2">
+                            <input id="repo-search-input" type="text"
+                                placeholder="Buscar por código, asunto, remitente o palabras clave..."
+                                oninput="handleRepoFilter(this.value)"
+                                class="w-full bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl pl-9 pr-3 py-2 text-xs outline-none focus:ring-2 focus:ring-brand-500/30">
+                            <i class="fa-solid fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                        </div>
+                        <select id="filter-tipo" onchange="cargarDocumentosDesdeBD()"
+                            class="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-brand-500/30">
+                            <option value="">Todos los tipos</option>
+                        </select>
+                        <select id="filter-categoria" onchange="cargarDocumentosDesdeBD()"
+                            class="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-brand-500/30">
+                            <option value="">Todas las categorías</option>
+                        </select>
+                        <div class="flex items-center gap-1.5">
+                            <input id="filter-fecha-desde" type="date" onchange="cargarDocumentosDesdeBD()" title="Fecha desde"
+                                class="w-1/2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl px-2 py-2 text-[11px] outline-none">
+                            <input id="filter-fecha-hasta" type="date" onchange="cargarDocumentosDesdeBD()" title="Fecha hasta"
+                                class="w-1/2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl px-2 py-2 text-[11px] outline-none">
+                        </div>
+                    </div>
+
                     <div
-                        class="glass-card rounded-3xl border border-gray-200 dark:border-slate-800 overflow-hidden shadow-sm">
-                        <table class="w-full text-left border-collapse text-xs">
+                        class="glass-card rounded-3xl border border-gray-200 dark:border-slate-800 overflow-x-auto shadow-sm">
+                        <table class="w-full text-left border-collapse text-xs min-w-[780px]">
                             <thead>
                                 <tr
                                     class="bg-gray-50 dark:bg-slate-800/50 text-gray-400 font-bold uppercase tracking-widest border-b border-gray-100 dark:border-slate-800">
@@ -459,7 +512,7 @@
                     <div class="flex items-center justify-between">
                         <div class="space-y-1">
                             <h3 class="text-2xl font-extrabold text-gray-900 dark:text-white">Trazabilidad Inmutable</h3>
-                            <p class="text-sm text-gray-500 dark:text-gray-400">Historial de eventos de la tabla auditoria_acciones en MySQL 3307.</p>
+                            <p class="text-sm text-gray-500 dark:text-gray-400">Historial de eventos de la tabla auditoria_acciones en MySQL.</p>
                         </div>
                         <button onclick="cargarAuditoriaDesdeBD(); showToast('Auditoría actualizada.', 'info');"
                             class="px-3 py-1.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-semibold hover:text-brand-500 transition">
@@ -472,6 +525,118 @@
                     </div>
                 </div>
 
+                <!-- ═══════════════════════════════════════════════════════ -->
+                <!-- TAB 5: ADMINISTRACIÓN (Solo ADMIN: Usuarios y Catálogos) -->
+                <!-- ═══════════════════════════════════════════════════════ -->
+                <div id="tab-admin" class="hidden-view space-y-8 animate-fade-in">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                        <div class="space-y-1">
+                            <h3 class="text-2xl font-extrabold text-gray-900 dark:text-white">Administración del Sistema</h3>
+                            <p class="text-sm text-gray-500 dark:text-gray-400">Gestión de cuentas de usuario, roles, dependencias, tipos documentales y categorías.</p>
+                        </div>
+                        <button onclick="abrirModalUsuario()"
+                            class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold shadow-md flex items-center gap-2 transition">
+                            <i class="fa-solid fa-user-plus"></i>
+                            <span>Nuevo Usuario</span>
+                        </button>
+                    </div>
+
+                    <!-- Bloque 1: Tabla de Usuarios -->
+                    <div class="glass-card rounded-3xl border border-gray-200 dark:border-slate-800 overflow-hidden shadow-sm">
+                        <div class="px-6 py-4 border-b border-gray-100 dark:border-slate-800 flex items-center justify-between">
+                            <h4 class="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                                <i class="fa-solid fa-users text-brand-500"></i> Usuarios Registrados
+                            </h4>
+                            <button onclick="cargarPanelAdmin()" class="text-xs text-gray-500 hover:text-brand-500">
+                                <i class="fa-solid fa-rotate mr-1"></i>Actualizar
+                            </button>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse text-xs">
+                                <thead>
+                                    <tr class="bg-gray-50 dark:bg-slate-800/50 text-gray-400 font-bold uppercase tracking-widest border-b border-gray-100 dark:border-slate-800">
+                                        <th class="px-5 py-3.5">Usuario</th>
+                                        <th class="px-5 py-3.5">Rol</th>
+                                        <th class="px-5 py-3.5">Dependencia</th>
+                                        <th class="px-5 py-3.5">Estado</th>
+                                        <th class="px-5 py-3.5 text-center">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admin-users-tbody" class="divide-y divide-gray-100 dark:divide-slate-800"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Bloque 2: Gestión de Catálogos -->
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <!-- Dependencias -->
+                        <div class="glass-card rounded-3xl border border-gray-200 dark:border-slate-800 p-5 space-y-4">
+                            <h4 class="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                                <i class="fa-solid fa-building text-indigo-500"></i> Dependencias
+                            </h4>
+                            <form onsubmit="crearItemCatalogo(event, 'dependencias')" class="flex gap-2">
+                                <input id="new-cat-dependencias" type="text" required placeholder="Nueva dependencia..."
+                                    class="flex-1 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs outline-none">
+                                <button type="submit" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">
+                                    <i class="fa-solid fa-plus"></i>
+                                </button>
+                            </form>
+                            <div id="list-cat-dependencias" class="space-y-2 max-h-60 overflow-y-auto text-xs"></div>
+                        </div>
+
+                        <!-- Tipos de Documento -->
+                        <div class="glass-card rounded-3xl border border-gray-200 dark:border-slate-800 p-5 space-y-4">
+                            <h4 class="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                                <i class="fa-solid fa-file-lines text-emerald-500"></i> Tipos de Documento
+                            </h4>
+                            <form onsubmit="crearItemCatalogo(event, 'tipos_documento')" class="flex gap-2">
+                                <input id="new-cat-tipos_documento" type="text" required placeholder="Nuevo tipo..."
+                                    class="flex-1 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs outline-none">
+                                <button type="submit" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">
+                                    <i class="fa-solid fa-plus"></i>
+                                </button>
+                            </form>
+                            <div id="list-cat-tipos_documento" class="space-y-2 max-h-60 overflow-y-auto text-xs"></div>
+                        </div>
+
+                        <!-- Categorías -->
+                        <div class="glass-card rounded-3xl border border-gray-200 dark:border-slate-800 p-5 space-y-4">
+                            <h4 class="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                                <i class="fa-solid fa-tags text-amber-500"></i> Categorías
+                            </h4>
+                            <form onsubmit="crearItemCatalogo(event, 'categorias')" class="flex gap-2">
+                                <input id="new-cat-categorias" type="text" required placeholder="Nueva categoría..."
+                                    class="flex-1 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs outline-none">
+                                <button type="submit" class="px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold">
+                                    <i class="fa-solid fa-plus"></i>
+                                </button>
+                            </form>
+                            <div id="list-cat-categorias" class="space-y-2 max-h-60 overflow-y-auto text-xs"></div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- ─── MINI-CONSOLA HTTP COLAPSABLE ─── -->
+            <div class="mt-auto border-t border-slate-800 bg-slate-950 text-slate-200">
+                <div class="px-4 py-2 flex items-center justify-between cursor-pointer select-none" onclick="toggleHttpConsole()">
+                    <div class="flex items-center gap-2 text-[11px] font-mono">
+                        <i class="fa-solid fa-terminal text-emerald-400"></i>
+                        <span class="font-bold text-slate-200">Mini-Consola HTTP (Peticiones Reales)</span>
+                        <span id="http-console-count" class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-400 font-bold text-[10px]">0</span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <button type="button" onclick="event.stopPropagation(); clearHttpConsole();"
+                            class="text-[10px] font-mono text-slate-400 hover:text-white">Limpiar</button>
+                        <i id="http-console-chevron" class="fa-solid fa-chevron-up text-[10px] text-slate-400"></i>
+                    </div>
+                </div>
+                <div id="http-console-body" class="hidden-view px-4 pb-3 max-h-44 overflow-y-auto border-t border-slate-800/80">
+                    <div id="http-console-logs">
+                        <p data-empty-console class="text-slate-500 text-[11px] font-mono py-2">Esperando peticiones HTTP reales...</p>
+                    </div>
+                </div>
             </div>
 
         </main>
@@ -506,7 +671,7 @@
                         </div>
                         <div
                             class="bg-gray-100 dark:bg-slate-800 p-3 rounded-2xl rounded-tl-sm text-gray-700 dark:text-gray-200 max-w-[85%] leading-relaxed">
-                            ¡Hola! Soy tu asistente de búsqueda semántica RAG conectado a la base de datos MySQL (puerto 3307). Puedes consultarme sobre los expedientes indexados.
+                            ¡Hola! Soy el buscador contextual conectado a MySQL (línea base SQL). Puedes consultarme sobre los expedientes autorizados para tu rol.
                         </div>
                     </div>
                 </div>
@@ -524,6 +689,154 @@
 
     </div>
 
+    <!-- ═══════════════════════════════════════════════════════ -->
+    <!-- MODALES OPERATIVOS (Editar, Anular, Historial, Usuario) -->
+    <!-- ═══════════════════════════════════════════════════════ -->
+
+    <!-- Modal 1: Editar Metadatos -->
+    <div id="modal-editar-doc" class="hidden-view fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-3xl w-full max-w-lg p-6 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-gray-100 dark:border-slate-800 pb-3">
+                <h4 class="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                    <i class="fa-solid fa-pen-to-square text-brand-500"></i> Editar Metadatos del Documento
+                </h4>
+                <button onclick="cerrarModal('modal-editar-doc')" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="form-editar-doc" onsubmit="guardarEdicionMetadatos(event)" class="space-y-3 text-xs">
+                <input type="hidden" id="edit-doc-id">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-gray-400 mb-1">Código Documental</label>
+                        <input id="edit-doc-codigo" type="text" required class="w-full bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl px-3 py-2 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-gray-400 mb-1">Fecha de Emisión</label>
+                        <input id="edit-doc-fecha" type="date" class="w-full bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl px-3 py-2 outline-none">
+                    </div>
+                </div>
+                <div class="grid grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-gray-400 mb-1">Tipo</label>
+                        <select id="edit-doc-tipo" class="w-full bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl px-2.5 py-2 outline-none"></select>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-gray-400 mb-1">Categoría</label>
+                        <select id="edit-doc-categoria" class="w-full bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl px-2.5 py-2 outline-none"></select>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-gray-400 mb-1">Confidencialidad</label>
+                        <select id="edit-doc-conf" class="w-full bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl px-2.5 py-2 outline-none">
+                            <option value="publico">Público</option>
+                            <option value="interno">Interno</option>
+                            <option value="confidencial">Confidencial</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-gray-400 mb-1">Remitente</label>
+                        <input id="edit-doc-remitente" type="text" class="w-full bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl px-3 py-2 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-gray-400 mb-1">Destinatario</label>
+                        <input id="edit-doc-destinatario" type="text" class="w-full bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl px-3 py-2 outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold uppercase text-gray-400 mb-1">Asunto</label>
+                    <textarea id="edit-doc-asunto" rows="2" required class="w-full bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl px-3 py-2 outline-none"></textarea>
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold uppercase text-gray-400 mb-1">Palabras Clave</label>
+                    <input id="edit-doc-palabras" type="text" class="w-full bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl px-3 py-2 outline-none">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="cerrarModal('modal-editar-doc')" class="px-4 py-2 rounded-xl border border-gray-200 dark:border-slate-700 font-semibold">Cancelar</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-bold">Guardar Cambios</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal 2: Anular Documento (Papelera) -->
+    <div id="modal-anular-doc" class="hidden-view fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-3xl w-full max-w-md p-6 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-gray-100 dark:border-slate-800 pb-3">
+                <h4 class="text-sm font-bold text-rose-600 dark:text-rose-400 flex items-center gap-2">
+                    <i class="fa-solid fa-ban"></i> Anular Documento (Borrado Lógico)
+                </h4>
+                <button onclick="cerrarModal('modal-anular-doc')" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form onsubmit="confirmarAnulacionDoc(event)" class="space-y-3 text-xs">
+                <input type="hidden" id="anular-doc-id">
+                <p class="text-gray-600 dark:text-gray-300">Se enviará a la Papelera el expediente <strong id="anular-doc-codigo"></strong>. El registro no se borra físicamente y quedará auditado.</p>
+                <div>
+                    <label class="block text-[10px] font-bold uppercase text-gray-400 mb-1">Motivo de anulación (obligatorio)</label>
+                    <textarea id="anular-doc-motivo" rows="3" required minlength="5" placeholder="Ej: Documento reemplazado por versión corregida..."
+                        class="w-full bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl px-3 py-2 outline-none"></textarea>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="cerrarModal('modal-anular-doc')" class="px-4 py-2 rounded-xl border border-gray-200 dark:border-slate-700 font-semibold">Cancelar</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold">Confirmar Anulación</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal 3: Historial / Línea de Tiempo del Expediente -->
+    <div id="modal-historial-doc" class="hidden-view fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-3xl w-full max-w-xl p-6 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-gray-100 dark:border-slate-800 pb-3">
+                <h4 class="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                    <i class="fa-solid fa-clock-rotate-left text-indigo-500"></i> Historial del Expediente <span id="historial-doc-codigo" class="text-brand-500"></span>
+                </h4>
+                <button onclick="cerrarModal('modal-historial-doc')" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="historial-doc-body" class="space-y-3 max-h-[60vh] overflow-y-auto text-xs"></div>
+        </div>
+    </div>
+
+    <!-- Modal 4: Crear / Editar Usuario (Solo ADMIN) -->
+    <div id="modal-usuario" class="hidden-view fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-3xl w-full max-w-md p-6 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-gray-100 dark:border-slate-800 pb-3">
+                <h4 id="modal-usuario-titulo" class="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                    <i class="fa-solid fa-user-plus text-brand-500"></i> Nuevo Usuario
+                </h4>
+                <button onclick="cerrarModal('modal-usuario')" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form onsubmit="guardarUsuario(event)" class="space-y-3 text-xs">
+                <input type="hidden" id="usr-id">
+                <div>
+                    <label class="block text-[10px] font-bold uppercase text-gray-400 mb-1">Nombre Completo</label>
+                    <input id="usr-nombre" type="text" required class="w-full bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl px-3 py-2 outline-none">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold uppercase text-gray-400 mb-1">Correo Institucional</label>
+                    <input id="usr-email" type="email" required class="w-full bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl px-3 py-2 outline-none">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold uppercase text-gray-400 mb-1">Contraseña <span id="usr-pass-hint" class="normal-case text-gray-400">(mín. 6 caracteres)</span></label>
+                    <input id="usr-password" type="password" class="w-full bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl px-3 py-2 outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-gray-400 mb-1">Rol</label>
+                        <select id="usr-rol" required class="w-full bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl px-2.5 py-2 outline-none"></select>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-gray-400 mb-1">Dependencia</label>
+                        <select id="usr-dependencia" required class="w-full bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl px-2.5 py-2 outline-none"></select>
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="cerrarModal('modal-usuario')" class="px-4 py-2 rounded-xl border border-gray-200 dark:border-slate-700 font-semibold">Cancelar</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-bold">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- Scripts de la Aplicación -->
     <script src="js/core/config.js"></script>
     <script src="js/core/toast.js"></script>
@@ -534,6 +847,7 @@
     <script src="js/features/auth.js"></script>
     <script src="js/features/ocr.js"></script>
     <script src="js/features/repository.js"></script>
+    <script src="js/features/admin.js"></script>
     <script src="js/features/chatbot.js"></script>
     <script src="js/main.js"></script>
 </body>

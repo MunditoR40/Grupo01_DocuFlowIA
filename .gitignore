@@ -1,0 +1,16 @@
+# Archivos subidos físicamente (conservar reglas de seguridad y README)
+uploads/*
+!uploads/.htaccess
+!uploads/README.md
+
+# Variables de entorno y credenciales locales
+.env
+.env.*
+
+# Temporales, respaldos y cookies de prueba
+*.bak
+*.zip
+*.log
+php/test_cookies/*.txt
+.DS_Store
+Thumbs.db

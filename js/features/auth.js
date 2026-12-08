@@ -45,7 +45,7 @@ window.validateEmailRealTime = function (input) {
             icon.innerHTML = '<i class="fa-solid fa-circle-xmark"></i>';
         }
         if (hint) {
-            hint.textContent = 'Formato inválido (ej: operador.demo@docuflow.test)';
+            hint.textContent = 'Formato inválido (ej: operador@docuflow.ai)';
             hint.className = 'text-[11px] mt-1.5 h-4 transition-all text-rose-400 font-semibold';
         }
         return false;
@@ -60,20 +60,18 @@ window.togglePasswordVisibility = function () {
     icon.className = `fa-solid ${pwd.type === 'password' ? 'fa-eye' : 'fa-eye-slash'} text-sm`;
 };
 
-window.fillDemoCredentials = function (role = 'ope') {
+window.fillDemoCredentials = function (role = 'operador') {
     const emailInput = document.getElementById('login-email');
     const pwdInput = document.getElementById('login-password');
     if (!emailInput || !pwdInput) return;
 
     const credentialsMap = {
-        ope: { email: 'operador.demo@docuflow.test', pass: 'DocuFlowDemo2026!' },
-        ges: { email: 'gestor.demo@docuflow.test', pass: 'DocuFlowDemo2026!' },
-        con: { email: 'consultor.demo@docuflow.test', pass: 'DocuFlowDemo2026!' },
-        aud: { email: 'auditor.demo@docuflow.test', pass: 'DocuFlowDemo2026!' },
-        adm: { email: 'admin@docuflow.ai', pass: 'DocuFlow2026' }
+        admin:     { email: 'admin@docuflow.ai',     pass: 'Admin2026!' },
+        operador:  { email: 'operador@docuflow.ai',  pass: 'Operador2026!' },
+        consultor: { email: 'consultor@docuflow.ai', pass: 'Consultor2026!' }
     };
 
-    const cred = credentialsMap[role] || credentialsMap.ope;
+    const cred = credentialsMap[role] || credentialsMap.operador;
     emailInput.value = cred.email;
     pwdInput.value = cred.pass;
     window.validateEmailRealTime(emailInput);

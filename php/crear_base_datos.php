@@ -48,11 +48,13 @@ try {
         }
     }
 
-    $sqlFile = __DIR__ . '/DocuFlow_AI_MySQL_Completo.sql';
+    $sqlFile = __DIR__ . '/../database/docuflow_db.sql';
     if (!file_exists($sqlFile)) {
         throw new Exception("El archivo SQL de esquema (" . basename($sqlFile) . ") no fue encontrado.");
     }
 
+    $pdo->exec("CREATE DATABASE IF NOT EXISTS `" . DB_NAME . "` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+    $pdo->exec("USE `" . DB_NAME . "`");
     $sql = file_get_contents($sqlFile);
     $pdo->exec($sql);
 
