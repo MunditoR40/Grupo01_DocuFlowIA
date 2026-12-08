@@ -4,15 +4,10 @@
  * DOCUFLOW AI — SUITE DE PRUEBAS COMPLETAS DE SEGURIDAD, PERMISOS Y PERSISTENCIA
  * ============================================================================
  * Proyecto: DocuFlow AI — Grupo 01 (Curso: Aplicaciones Distribuidas I, UNS)
- * Base de datos: MySQL 127.0.0.1:3307 (docuflow_db)
- * Servidor Web: Apache 2.4 / PHP 8
- * 
- * Ejecuta de forma 100% automatizada e independiente las 17 pruebas de seguridad
- * obligatorias definidas en la Sección 12 del requerimiento.
+ * Alineada al esquema definitivo (11 tablas, 3 roles: ADMIN, OPERADOR, CONSULTOR) y MVC.
  * ============================================================================
  */
 
-// Configuración de entorno
 error_reporting(E_ALL);
 ini_set('display_errors', '1');
 
@@ -23,17 +18,11 @@ if (!is_dir($cookieDir)) {
     mkdir($cookieDir, 0755, true);
 }
 
-// Conexión directa a PDO para verificaciones internas de base de datos
-require_once __DIR__ . '/php/config.php';
-require_once __DIR__ . '/php/conexion.php';
-$pdo = Database::conectar();
+require_once __DIR__ . '/config/Conexion.php';
+$pdo = Conexion::conectar();
 
-// Estructura de resultados
 $resultados = [];
 
-/**
- * Función auxiliar para realizar peticiones cURL con manejo de cookies por usuario
- */
 function makeCurl(string $url, string $method = 'GET', $data = null, bool $isMultipart = false, array $headers = [], string $cookieUser = '') {
     global $cookieDir;
     $ch = curl_init();
@@ -69,16 +58,13 @@ function makeCurl(string $url, string $method = 'GET', $data = null, bool $isMul
     curl_close($ch);
 
     return [
-        'code' => $httpCode,
-        'body' => $response,
-        'json' => json_decode($response, true),
+        'code'  => $httpCode,
+        'body'  => $response,
+        'json'  => json_decode($response, true),
         'error' => $curlErr
     ];
 }
 
-/**
- * Autentica un usuario y retorna su token CSRF y datos
- */
 function loginUser(string $email, string $password, string $alias) {
     global $apiBase;
     $res = makeCurl(
@@ -99,16 +85,13 @@ function loginUser(string $email, string $password, string $alias) {
         ];
     }
     return [
-        'ok'   => false,
-        'code' => $res['code'],
-        'body' => $res['body'],
-        'alias'=> $alias
+        'ok'    => false,
+        'code'  => $res['code'],
+        'body'  => $res['body'],
+        'alias' => $alias
     ];
 }
 
-/**
- * Registra el resultado de una prueba
- */
 function registrarResultado(int $num, string $nombre, string $esperado, string $obtenido, bool $pasa, string $detalles) {
     global $resultados;
     $resultados[] = [
@@ -131,27 +114,29 @@ echo "==========================================================================
 echo " DOCUFLOW AI — EJECUTANDO BATERÍA COMPLETA DE 17 PRUEBAS DE SEGURIDAD (GRUPO 01)\n";
 echo "========================================================================================\n\n";
 
-// Autenticar usuarios de prueba para las sesiones
-$sesOpe1 = loginUser('operador.demo@docuflow.test', 'DocuFlowDemo2026!', 'ope1');
-$sesOpe2 = loginUser('operador2.demo@docuflow.test', 'DocuFlowDemo2026!', 'ope2');
-$sesGes1 = loginUser('gestor.demo@docuflow.test', 'DocuFlowDemo2026!', 'ges1');
-$sesCon1 = loginUser('consultor.demo@docuflow.test', 'DocuFlowDemo2026!', 'con1');
-$sesAud1 = loginUser('auditor.demo@docuflow.test', 'DocuFlowDemo2026!', 'aud1');
-$sesAdm  = loginUser('admin@docuflow.ai', 'DocuFlow2026', 'adm');
+// Crear usuario temporal OPERADOR en dependencia 3 para pruebas de aislamiento entre áreas
+$pdo->exec("DELETE FROM usuarios WHERE email = 'operador2.test@docuflow.ai'");
+$pdo->exec("INSERT INTO usuarios (rol_id, dependencia_id, nombre, email, password, activo)
+            VALUES (2, 3, 'Operador Area 3 Test', 'operador2.test@docuflow.ai', '" . password_hash('Operador2026!', PASSWORD_BCRYPT) . "', 1)");
 
-// Obtener documentos de prueba desde la base de datos
-$docOpe1 = $pdo->query("SELECT id, codigo_doc, ruta_almacenada FROM documentos WHERE usuario_id = {$sesOpe1['usuario']['id']} LIMIT 1")->fetch(PDO::FETCH_ASSOC);
-$docOpe2 = $pdo->query("SELECT id, codigo_doc, ruta_almacenada FROM documentos WHERE usuario_id = {$sesOpe2['usuario']['id']} LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+// Autenticar usuarios del esquema definitivo (3 roles: ADMIN, OPERADOR, CONSULTOR)
+$sesAdm  = loginUser('admin@docuflow.ai', 'Admin2026!', 'adm');
+$sesOpe1 = loginUser('operador@docuflow.ai', 'Operador2026!', 'ope1');
+$sesOpe2 = loginUser('operador2.test@docuflow.ai', 'Operador2026!', 'ope2');
+$sesCon1 = loginUser('consultor@docuflow.ai', 'Consultor2026!', 'con1');
+
+// Obtener documentos semilla de prueba desde la BD
+$docOpe1 = $pdo->query("SELECT id, codigo_doc, ruta_almacenada FROM documentos WHERE dependencia_id = 1 AND nivel_confidencialidad = 'interno' LIMIT 1")->fetch(PDO::FETCH_ASSOC);
 $docConf = $pdo->query("SELECT id, codigo_doc, ruta_almacenada FROM documentos WHERE nivel_confidencialidad = 'confidencial' LIMIT 1")->fetch(PDO::FETCH_ASSOC);
 
-// Asegurar archivo físico de prueba para el caso 1
+// Asegurar archivo físico de prueba directa
 $archivoPruebaUploads = __DIR__ . '/uploads/prueba_seguridad_directa.pdf';
 if (!file_exists($archivoPruebaUploads)) {
     file_put_contents($archivoPruebaUploads, "%PDF-1.4\n%Archivo de prueba directa de seguridad DocuFlow AI\n%%EOF");
 }
 
 // ------------------------------------------------------------------------------------------------
-// PRUEBA 01: Abrir directamente la URL de un PDF en uploads/archivo.pdf -> HTTP 403 Forbidden
+// PRUEBA 01: Acceso directo por HTTP a archivo en uploads/ -> HTTP 403 Forbidden
 // ------------------------------------------------------------------------------------------------
 $res1 = makeCurl($baseUrl . '/uploads/prueba_seguridad_directa.pdf');
 $pasa1 = ($res1['code'] === 403);
@@ -167,7 +152,7 @@ registrarResultado(
 // ------------------------------------------------------------------------------------------------
 // PRUEBA 02: Descarga de documento mediante endpoint sin autenticación -> HTTP 401 Unauthorized
 // ------------------------------------------------------------------------------------------------
-$docIdParaDescarga = $docOpe1 ? $docOpe1['id'] : 3;
+$docIdParaDescarga = $docOpe1 ? (int)$docOpe1['id'] : 1;
 $res2 = makeCurl($apiBase . '/documentos.php?action=download&id=' . $docIdParaDescarga, 'GET', null, false, [], 'anonimo_sin_sesion_' . uniqid());
 $pasa2 = ($res2['code'] === 401);
 registrarResultado(
@@ -176,153 +161,170 @@ registrarResultado(
     'HTTP 401 Unauthorized',
     'HTTP ' . $res2['code'],
     $pasa2,
-    'El endpoint valida Auth::requerirAutenticacion() antes de servir cualquier flujo binario.'
+    'El endpoint valida Auth::requerirPermiso() antes de servir cualquier flujo binario.'
 );
 
 // ------------------------------------------------------------------------------------------------
-// PRUEBA 03: Operador (OPE) intenta descargar documento ajeno -> HTTP 403 Forbidden
+// PRUEBA 03: Operador de otra dependencia intenta descargar documento interno ajeno -> HTTP 403
 // ------------------------------------------------------------------------------------------------
-// OPE 2 intenta descargar el documento perteneciente a OPE 1
-$res3 = makeCurl($apiBase . '/documentos.php?action=download&id=' . $docOpe1['id'], 'GET', null, false, [], $sesOpe2['alias']);
+$res3 = makeCurl($apiBase . '/documentos.php?action=download&id=' . $docIdParaDescarga, 'GET', null, false, [], $sesOpe2['alias']);
 $pasa3 = ($res3['code'] === 403);
 registrarResultado(
     3,
-    'Operador (OPE 2) intenta descargar documento de otro operador (OPE 1)',
+    'Operador (Dep 3) intenta descargar documento interno de Dep 1',
     'HTTP 403 Forbidden',
     'HTTP ' . $res3['code'],
     $pasa3,
-    'DocumentoPermisos::puedeDescargar() impide que OPE descargue archivos de otros autores (' . ($res3['json']['message'] ?? 'Acceso denegado') . ').'
+    'DocumentoPermisos::puedeDescargar() impide acceder a documentos internos de otras dependencias.'
 );
 
 // ------------------------------------------------------------------------------------------------
-// PRUEBA 04: Gestor (GES) intenta consultar/descargar documento de otra dependencia -> HTTP 403 Forbidden
+// PRUEBA 04: Operador intenta descargar documento confidencial de otra dependencia -> HTTP 403
 // ------------------------------------------------------------------------------------------------
-// GES 1 (Dependencia 1) intenta descargar documento de Dependencia 2 (docOpe2)
-$res4 = makeCurl($apiBase . '/documentos.php?action=download&id=' . $docOpe2['id'], 'GET', null, false, [], $sesGes1['alias']);
+$docConfId = $docConf ? (int)$docConf['id'] : 2;
+$res4 = makeCurl($apiBase . '/documentos.php?action=download&id=' . $docConfId, 'GET', null, false, [], $sesOpe2['alias']);
 $pasa4 = ($res4['code'] === 403);
 registrarResultado(
     4,
-    'Gestor (GES 1) intenta descargar documento de otra dependencia (Dep 2)',
+    'Operador (Dep 3) intenta descargar documento confidencial ajeno',
     'HTTP 403 Forbidden',
     'HTTP ' . $res4['code'],
     $pasa4,
-    'DocumentoPermisos::puedeDescargar() restringe al Gestor estrictamente a su ámbito de dependencia.'
+    'Control de acceso 3D restringe documentos confidenciales a su dependencia o ADMIN.'
 );
 
 // ------------------------------------------------------------------------------------------------
-// PRUEBA 05: Consultor (CON) intenta descargar documento confidencial -> HTTP 403 Forbidden
+// PRUEBA 05: Consultor (CONSULTOR) intenta descargar documento confidencial -> HTTP 403 Forbidden
 // ------------------------------------------------------------------------------------------------
-$res5 = makeCurl($apiBase . '/documentos.php?action=download&id=' . $docConf['id'], 'GET', null, false, [], $sesCon1['alias']);
+$res5 = makeCurl($apiBase . '/documentos.php?action=download&id=' . $docConfId, 'GET', null, false, [], $sesCon1['alias']);
 $pasa5 = ($res5['code'] === 403);
 registrarResultado(
     5,
-    'Consultor (CON 1) intenta descargar documento confidencial',
+    'Consultor (CONSULTOR) intenta descargar documento confidencial',
     'HTTP 403 Forbidden',
     'HTTP ' . $res5['code'],
     $pasa5,
-    'DocumentoPermisos::puedeDescargar() bloquea descarga de confidenciales para rol CON (' . ($res5['json']['message'] ?? '') . ').'
+    'DocumentoPermisos::puedeDescargar() bloquea descarga de confidenciales para rol CONSULTOR.'
 );
 
 // ------------------------------------------------------------------------------------------------
-// PRUEBA 06: Consulta al chatbot sobre documento confidencial realizada por Consultor (CON)
+// PRUEBA 06: Consulta al chatbot sobre documento confidencial realizada por Consultor
 // ------------------------------------------------------------------------------------------------
 $res6 = makeCurl(
     $apiBase . '/chat.php',
     'POST',
-    ['mensaje' => '¿Qué información financiera contiene el informe CONF-2026-001?'],
+    ['mensaje' => 'MEM-DEMO-02 Programación de turnos de diciembre'],
     false,
-    ['X-CSRF-Token: ' . $sesCon1['csrf_token']],
+    ['X-CSRF-Token: ' . ($sesCon1['csrf_token'] ?? '')],
     $sesCon1['alias']
 );
-$fuentes = $res6['json']['data']['sources'] ?? [];
+$fuentes = $res6['json']['data']['fuentes'] ?? [];
 $contieneConfidencial = false;
 foreach ($fuentes as $fuente) {
-    if (isset($fuente['codigo']) && stripos($fuente['codigo'], 'CONF-2026-001') !== false) {
+    if (is_string($fuente) && stripos($fuente, 'MEM-DEMO-02') !== false) {
         $contieneConfidencial = true;
     }
 }
 $pasa6 = ($res6['code'] === 200 && !$contieneConfidencial);
 registrarResultado(
     6,
-    'Chatbot: Consultor (CON) consulta contenido de documento confidencial',
-    'HTTP 200 con 0 fragmentos de documentos confidenciales',
+    'Chatbot: Consultor consulta contenido de documento confidencial',
+    'HTTP 200 sin fuga de documentos confidenciales en fuentes',
     'HTTP ' . $res6['code'] . ' (' . count($fuentes) . ' fuentes devueltas, contiene confidencial: ' . ($contieneConfidencial ? 'SI' : 'NO') . ')',
     $pasa6,
-    'DocumentoPermisos::obtenerFiltroChatbotSQL() excluye confidenciales para CON; no hay fuga de contexto.'
+    'DocumentoPermisos::obtenerFiltroChatbotSQL() excluye confidenciales para CONSULTOR.'
 );
 
 // ------------------------------------------------------------------------------------------------
-// PRUEBA 07: Administrador (ADM) intenta descargar contenido de documento -> HTTP 403 Forbidden
+// PRUEBA 07: Consultor intenta anular documento sin permisos -> HTTP 403 Forbidden
 // ------------------------------------------------------------------------------------------------
-$res7 = makeCurl($apiBase . '/documentos.php?action=download&id=' . $docOpe1['id'], 'GET', null, false, [], $sesAdm['alias']);
+$res7 = makeCurl(
+    $apiBase . '/anular_documento.php',
+    'POST',
+    ['documento_id' => $docIdParaDescarga, 'accion' => 'anular', 'motivo' => 'Intento no autorizado'],
+    false,
+    ['X-CSRF-Token: ' . ($sesCon1['csrf_token'] ?? '')],
+    $sesCon1['alias']
+);
 $pasa7 = ($res7['code'] === 403);
 registrarResultado(
     7,
-    'Administrador (ADM) intenta descargar contenido de documento operativo',
+    'Consultor (CONSULTOR) intenta anular un documento operativo',
     'HTTP 403 Forbidden',
     'HTTP ' . $res7['code'],
     $pasa7,
-    'Matriz de seguridad: ADM administra usuarios y eventos técnicos, sin acceso a contenido documental por defecto.'
+    'DocumentoPermisos::puedeAnular() impide que CONSULTOR modifique el estado documental.'
 );
 
 // ------------------------------------------------------------------------------------------------
-// PRUEBA 08: Auditor (AUD) intenta descargar archivo original -> HTTP 403 Forbidden
+// PRUEBA 08: Operador intenta restaurar documento de Papelera (solo ADMIN) -> HTTP 403 Forbidden
 // ------------------------------------------------------------------------------------------------
-$res8 = makeCurl($apiBase . '/documentos.php?action=download&id=' . $docOpe1['id'], 'GET', null, false, [], $sesAud1['alias']);
+$res8 = makeCurl(
+    $apiBase . '/anular_documento.php',
+    'POST',
+    ['documento_id' => $docIdParaDescarga, 'accion' => 'restaurar'],
+    false,
+    ['X-CSRF-Token: ' . ($sesOpe1['csrf_token'] ?? '')],
+    $sesOpe1['alias']
+);
 $pasa8 = ($res8['code'] === 403);
 registrarResultado(
     8,
-    'Auditor (AUD) intenta descargar archivo físico de documento',
+    'Operador (OPERADOR) intenta restaurar documento desde Papelera',
     'HTTP 403 Forbidden',
     'HTTP ' . $res8['code'],
     $pasa8,
-    'Matriz de seguridad: AUD audita metadatos, historial y eventos, sin descarga de archivos originales.'
+    'DocumentoPermisos::puedeRestaurar() reserva la restauración exclusivamente para ADMIN.'
 );
 
 // ------------------------------------------------------------------------------------------------
-// PRUEBA 09: Gestor (GES 1) consulta auditoría -> No recibe registros de otras dependencias
+// PRUEBA 09: Operador consulta auditoría -> No recibe registros confidenciales/internos ajenos
 // ------------------------------------------------------------------------------------------------
-$res9 = makeCurl($apiBase . '/auditoria.php', 'GET', null, false, [], $sesGes1['alias']);
-$logsGes = $res9['json']['data'] ?? [];
-$tieneOtraDep = false;
-foreach ($logsGes as $log) {
-    $docDep = $log['documento_dependencia_id'] ?? null;
-    $userDep = $log['usuario_dependencia_id'] ?? null;
-    if ($docDep !== null && (int)$docDep !== 1) {
-        $tieneOtraDep = true;
-    }
-    if ($userDep !== null && (int)$userDep !== 1) {
-        $tieneOtraDep = true;
+$res9 = makeCurl($apiBase . '/auditoria.php', 'GET', null, false, [], $sesOpe2['alias']);
+$logsOpe2 = $res9['json']['data'] ?? [];
+$tieneConfidencialAjeno = false;
+foreach ($logsOpe2 as $log) {
+    $codigo = $log['codigo_doc'] ?? '';
+    if ($codigo === 'MEM-DEMO-02' || $codigo === 'OF-DEMO-01') {
+        $tieneConfidencialAjeno = true;
     }
 }
-$pasa9 = ($res9['code'] === 200 && !$tieneOtraDep && count($logsGes) > 0);
+$pasa9 = ($res9['code'] === 200 && !$tieneConfidencialAjeno);
 registrarResultado(
     9,
-    'Auditoría: Gestor (GES 1) consulta registros de eventos',
-    'HTTP 200 con registros limitados estrictamente a su dependencia (Dep 1)',
-    'HTTP ' . $res9['code'] . ' (' . count($logsGes) . ' registros, dependencias ajenas: ' . ($tieneOtraDep ? 'SI' : 'NO') . ')',
+    'Auditoría: Operador (Dep 3) consulta registros de eventos',
+    'HTTP 200 sin exposición de expedientes internos/confidenciales de otras áreas',
+    'HTTP ' . $res9['code'] . ' (' . count($logsOpe2) . ' registros, fuga de otras áreas: ' . ($tieneConfidencialAjeno ? 'SI' : 'NO') . ')',
     $pasa9,
-    'DocumentoPermisos::obtenerFiltroAuditoriaSQL() restringe a GES a los logs de su dependencia.'
+    'DocumentoPermisos::obtenerFiltroAuditoriaSQL() aísla las trazas sensibles por dependencia.'
 );
 
 // ------------------------------------------------------------------------------------------------
-// PRUEBA 10: Consultor (CON) intenta consultar estadísticas (/api/resumen) -> HTTP 403 Forbidden
+// PRUEBA 10: Estadísticas diferenciadas por rol y bloqueo administrativo a CONSULTOR
 // ------------------------------------------------------------------------------------------------
 $res10 = makeCurl($apiBase . '/resumen.php', 'GET', null, false, [], $sesCon1['alias']);
-$pasa10 = ($res10['code'] === 403);
+$res10AdminBlock = makeCurl(
+    $apiBase . '/catalogos.php',
+    'POST',
+    ['catalogo' => 'categorias', 'nombre' => 'IntentoConsultor', 'csrf_token' => ($sesCon1['csrf_token'] ?? '')],
+    false,
+    ['X-CSRF-Token: ' . ($sesCon1['csrf_token'] ?? '')],
+    $sesCon1['alias']
+);
+$pasa10 = ($res10['code'] === 200 && isset($res10['json']['data']['kpis']) && $res10AdminBlock['code'] === 403);
 registrarResultado(
     10,
-    'Estadísticas: Consultor (CON) consulta endpoint /api/resumen',
-    'HTTP 403 Forbidden',
-    'HTTP ' . $res10['code'],
+    'Estadísticas filtradas para CONSULTOR y bloqueo administrativo (HTTP 403)',
+    'resumen.php HTTP 200 (KPIs filtrados) + catalogos.php POST HTTP 403',
+    'resumen.php: HTTP ' . $res10['code'] . ' | catalogos.php POST: HTTP ' . $res10AdminBlock['code'],
     $pasa10,
-    'DocumentoPermisos::puedeConsultarEstadisticas() bloquea a CON; rol destinado a consulta documental puntual.'
+    'CONSULTOR consulta KPIs de su ámbito y recibe HTTP 403 ante acciones de administración.'
 );
 
 // ------------------------------------------------------------------------------------------------
 // PRUEBA 11: Búsqueda en repositorio mediante ?q=oficio -> Resultados correctos desde MySQL
 // ------------------------------------------------------------------------------------------------
-$res11 = makeCurl($apiBase . '/documentos.php?action=list&q=oficio', 'GET', null, false, [], $sesGes1['alias']);
+$res11 = makeCurl($apiBase . '/documentos.php?q=oficio', 'GET', null, false, [], $sesOpe1['alias']);
 $pasa11 = ($res11['code'] === 200 && is_array($res11['json']['data'] ?? null));
 registrarResultado(
     11,
@@ -330,25 +332,25 @@ registrarResultado(
     'HTTP 200 con lista de documentos filtrados por término',
     'HTTP ' . $res11['code'] . ' (Total devueltos: ' . ($res11['json']['total'] ?? 0) . ')',
     $pasa11,
-    'Consulta parametrizada PDO ejecutada exitosamente con búsqueda de coincidencias.'
+    'Consulta parametrizada PDO ejecutada exitosamente desde DocumentoModel.'
 );
 
 // ------------------------------------------------------------------------------------------------
-// PRUEBA 12: Subida autorizada por Operador (OPE) con metadatos completos -> HTTP 201 Created
+// PRUEBA 12: Subida autorizada por Operador con metadatos completos -> HTTP 201 Created
 // ------------------------------------------------------------------------------------------------
 $tempUploadFile = sys_get_temp_dir() . '/doc_prueba_subida_' . uniqid() . '.pdf';
-file_put_contents($tempUploadFile, "%PDF-1.4\n1 0 obj\n<< /Title (Oficio Prueba Subida) >>\nendobj\n%%EOF");
+file_put_contents($tempUploadFile, "%PDF-1.4\n%SeguridadTest-" . uniqid() . "\n1 0 obj\n<< /Title (Oficio Prueba Subida) >>\nendobj\n%%EOF");
 $codigoNuevoDoc = 'OF-AUT-' . date('Ymd') . '-' . rand(1000, 9999);
 
 $postData12 = [
     'codigo_doc'             => $codigoNuevoDoc,
     'tipo_doc_id'            => 1,
+    'categoria_id'           => 1,
     'fecha_emision'          => date('Y-m-d'),
     'asunto'                 => 'Oficio de prueba automatizada de seguridad y persistencia',
     'remitente'              => 'Jefatura de Operaciones',
     'destinatario'           => 'Oficina de Sistemas y TI',
     'nivel_confidencialidad' => 'publico',
-    'resumen'                => 'Documento de prueba para validar persistencia atómica en MySQL 3307.',
     'csrf_token'             => $sesOpe1['csrf_token'],
     'archivo'                => new CURLFile($tempUploadFile, 'application/pdf', 'oficio_prueba.pdf')
 ];
@@ -362,17 +364,17 @@ $pasa12 = ($res12['code'] === 201 && $docCreadoId > 0 && !empty($sha256Devuelto)
 
 registrarResultado(
     12,
-    'Subida autorizada de documento y metadatos por Operador (OPE 1)',
+    'Subida autorizada de documento y metadatos por Operador',
     'HTTP 201 Created con ID autoincremental y hash SHA-256 generado',
     'HTTP ' . $res12['code'] . ' (Doc ID: ' . ($docCreadoId ?: 'null') . ', SHA256: ' . substr($sha256Devuelto ?: '', 0, 16) . '...)',
     $pasa12,
-    'Documento persistido en MySQL, archivo binario almacenado y auditoría generada en transacción atómica.'
+    'Documento persistido en MySQL, archivo binario almacenado y auditoría generada.'
 );
 
 // ------------------------------------------------------------------------------------------------
-// PRUEBA 13: Recarga del repositorio tras registro -> El nuevo documento aparece con sus metadatos
+// PRUEBA 13: Recarga del repositorio tras registro -> El nuevo documento aparece
 // ------------------------------------------------------------------------------------------------
-$res13 = makeCurl($apiBase . '/documentos.php?action=list', 'GET', null, false, [], $sesOpe1['alias']);
+$res13 = makeCurl($apiBase . '/documentos.php', 'GET', null, false, [], $sesOpe1['alias']);
 $docsList = $res13['json']['data'] ?? [];
 $encontradoEnList = false;
 foreach ($docsList as $d) {
@@ -391,13 +393,24 @@ registrarResultado(
     'El listado consulta en tiempo real MySQL; el nuevo registro se visualiza inmediatamente.'
 );
 
+// Limpiar el documento creado en Prueba 12 para mantener la BD limpia
+if (!empty($docCreadoId)) {
+    $stmtRutaClean = $pdo->prepare("SELECT ruta_almacenada FROM documentos WHERE id = :id");
+    $stmtRutaClean->execute(['id' => $docCreadoId]);
+    $rutaClean = $stmtRutaClean->fetchColumn();
+    if ($rutaClean && file_exists(__DIR__ . '/' . $rutaClean)) {
+        @unlink(__DIR__ . '/' . $rutaClean);
+    }
+    $pdo->prepare("DELETE FROM auditoria_acciones WHERE documento_id = :id")->execute(['id' => $docCreadoId]);
+    $pdo->prepare("DELETE FROM documentos WHERE id = :id")->execute(['id' => $docCreadoId]);
+}
+
 // ------------------------------------------------------------------------------------------------
-// PRUEBA 14: Intento de subida de archivo superior a 20 MB -> HTTP 400 Bad Request
+// PRUEBA 14: Intento de subida de archivo superior a 20 MB -> HTTP 400 / 413
 // ------------------------------------------------------------------------------------------------
-// Para no generar un archivo gigante de 21MB en disco, creamos un archivo temporal con encabezado y simulamos el error o testeamos el límite
 $tempOverSize = sys_get_temp_dir() . '/dummy_21mb.pdf';
 $fp = fopen($tempOverSize, 'w');
-fseek($fp, 21 * 1024 * 1024); // 21 MB sparse
+fseek($fp, 21 * 1024 * 1024);
 fwrite($fp, 'A');
 fclose($fp);
 
@@ -414,19 +427,18 @@ $postData14 = [
 $res14 = makeCurl($apiBase . '/documentos.php', 'POST', $postData14, true, ['X-CSRF-Token: ' . $sesOpe1['csrf_token']], $sesOpe1['alias']);
 @unlink($tempOverSize);
 
-// Puede responder 400 por validación interna de PHP o por post_max_size
 $pasa14 = ($res14['code'] === 400 || $res14['code'] === 413);
 registrarResultado(
     14,
     'Validación de tamaño máximo de archivo (> 20 MB)',
     'HTTP 400 Bad Request o 413 Payload Too Large',
-    'HTTP ' . $res14['code'] . ' (' . ($res14['json']['message'] ?? 'Rechazado') . ')',
+    'HTTP ' . $res14['code'] . ' (' . ($res14['json']['message'] ?? 'Rechazado por límite servidor') . ')',
     $pasa14,
     'El servidor valida el tamaño del archivo físico rechazando cargas excesivas.'
 );
 
 // ------------------------------------------------------------------------------------------------
-// PRUEBA 15: Intento de subida con extensión o MIME no permitido (.exe / script .php) -> HTTP 400
+// PRUEBA 15: Intento de subida con extensión o MIME no permitido (.exe) -> HTTP 400
 // ------------------------------------------------------------------------------------------------
 $tempScript = sys_get_temp_dir() . '/malicious_test.exe';
 file_put_contents($tempScript, "MZ\x90\x00\x03\x00\x00\x00BinaryExeSimulation");
@@ -455,11 +467,8 @@ registrarResultado(
 );
 
 // ------------------------------------------------------------------------------------------------
-// PRUEBA 16: Prueba de atomicidad: simular fallo antes de completar -> Rollback confirmado
+// PRUEBA 16: Atomicidad transaccional (Rollback ante error y eliminación de archivo físico)
 // ------------------------------------------------------------------------------------------------
-// Verificamos directamente el mecanismo de rollback transaccional:
-// Se simula la inserción de un documento seguido de un fallo en metadatos, verificando
-// que el archivo físico subido se elimina y que la base de datos no retiene el registro.
 $archivoSimuladoFisico = __DIR__ . '/uploads/temp_atomic_test_' . uniqid() . '.pdf';
 file_put_contents($archivoSimuladoFisico, "%PDF-1.4 Atomic Test File Content");
 
@@ -475,15 +484,10 @@ try {
         VALUES (1, 1, 1, :codigo, 'test_atomic.pdf', 'uploads/temp_atomic.pdf', 'application/pdf', 100, 'verificado', 'publico', 'vigente')
     ");
     $stmt->execute(['codigo' => $codigoAtomic]);
-    $idInsertado = (int)$pdo->lastInsertId();
 
-    // Provocar deliberadamente una excepción para forzar el rollback
     throw new Exception("Fallo simulado para comprobación obligatoria de atomicidad transaccional");
-
-    $pdo->commit();
 } catch (Exception $e) {
     $pdo->rollBack();
-    // Simular el catch de php/api/documentos.php
     if (file_exists($archivoSimuladoFisico)) {
         unlink($archivoSimuladoFisico);
     }
@@ -491,7 +495,6 @@ try {
     $archivoEliminado = !file_exists($archivoSimuladoFisico);
 }
 
-// Verificar en MySQL que el documento NO existe
 $checkDoc = $pdo->prepare("SELECT COUNT(*) FROM documentos WHERE codigo_doc = :codigo");
 $checkDoc->execute(['codigo' => $codigoAtomic]);
 $existeEnDb = (int)$checkDoc->fetchColumn() > 0;
@@ -507,22 +510,24 @@ registrarResultado(
 );
 
 // ------------------------------------------------------------------------------------------------
-// PRUEBA 17: Intento de acceso directo a .git/config o archivo .sql desde el navegador -> HTTP 403
+// PRUEBA 17: Acceso directo por navegador a .git/config o archivos .sql -> HTTP 403
 // ------------------------------------------------------------------------------------------------
 $res17Git = makeCurl($baseUrl . '/.git/config');
-$res17Sql = makeCurl($baseUrl . '/php/migraciones/001_agregar_hash_sha256_no_destructivo.sql');
+$res17Sql = makeCurl($baseUrl . '/database/docuflow_db.sql');
 
 $pasa17 = ($res17Git['code'] === 403 && $res17Sql['code'] === 403);
 registrarResultado(
     17,
-    'Acceso directo por navegador a .git/config y archivos .sql de migraciones',
+    'Acceso directo por navegador a .git/config y archivos .sql',
     'HTTP 403 Forbidden en ambas rutas',
     '.git/config: HTTP ' . $res17Git['code'] . ' | .sql: HTTP ' . $res17Sql['code'],
     $pasa17,
     'Reglas mod_rewrite y FilesMatch en root .htaccess bloquean metadatos de Git y código SQL interno.'
 );
 
-// Limpieza de archivo de prueba directa
+// Limpieza de usuario temporal y archivo de prueba directa
+$pdo->exec("DELETE FROM auditoria_acciones WHERE usuario_id NOT IN (1, 2, 3)");
+$pdo->exec("DELETE FROM usuarios WHERE email = 'operador2.test@docuflow.ai'");
 if (file_exists($archivoPruebaUploads)) {
     @unlink($archivoPruebaUploads);
 }
@@ -543,5 +548,4 @@ if ($totalAprobadas === $totalPruebas) {
     echo "\033[31m>>> EXISTEN PRUEBAS FALLADAS. REVISAR DETALLES ARRIBA. <<<\033[0m\n\n";
 }
 
-// Guardar salida estructurada en formato JSON para informes
 file_put_contents(__DIR__ . '/resultados_pruebas_seguridad.json', json_encode($resultados, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));

@@ -237,4 +237,135 @@ class DocumentoModel {
             throw $e;
         }
     }
+
+    public function obtenerIdTipoPorNombre(string $nombre): ?int {
+        $stmt = $this->pdo->prepare("SELECT id FROM tipos_documento WHERE nombre = :nombre AND activo = 1 LIMIT 1");
+        $stmt->execute(['nombre' => $nombre]);
+        $id = $stmt->fetchColumn();
+        return $id ? (int)$id : null;
+    }
+
+    public function obtenerPrimerTipoActivoId(): ?int {
+        $id = $this->pdo->query("SELECT id FROM tipos_documento WHERE activo = 1 ORDER BY id ASC LIMIT 1")->fetchColumn();
+        return $id ? (int)$id : null;
+    }
+
+    public function obtenerPrimeraCategoriaActivaId(): ?int {
+        $id = $this->pdo->query("SELECT id FROM categorias WHERE activo = 1 ORDER BY id ASC LIMIT 1")->fetchColumn();
+        return $id ? (int)$id : null;
+    }
+
+    public function registrarTransaccional(array $docData, array $metaData, string $chunkTexto, AuditoriaModel $auditoria): int {
+        $this->pdo->beginTransaction();
+        try {
+            $stmtDoc = $this->pdo->prepare("
+                INSERT INTO documentos (
+                    usuario_id, dependencia_id, tipo_doc_id, categoria_id, codigo_doc,
+                    nombre_original, ruta_almacenada, formato_mime, tamanio_bytes,
+                    hash_sha256, nivel_confidencialidad, estado_proceso, estado_documental
+                ) VALUES (
+                    :uid, :did, :tid, :cid, :codigo,
+                    :nombre_orig, :ruta, :mime, :tamanio,
+                    :hash_sha256, :confidencial, 'verificado', 'vigente'
+                )
+            ");
+            $stmtDoc->execute($docData);
+            $documentoId = (int)$this->pdo->lastInsertId();
+
+            $stmtMeta = $this->pdo->prepare("
+                INSERT INTO metadatos_documento (
+                    documento_id, fecha_emision, remitente, destinatario,
+                    asunto, palabras_clave, validado_humano, validado_por, validado_en
+                ) VALUES (
+                    :doc_id, :fecha, :remitente, :destinatario,
+                    :asunto, :palabras_clave, 1, :validado_por, NOW()
+                )
+            ");
+            $metaData['doc_id'] = $documentoId;
+            $stmtMeta->execute($metaData);
+
+            $stmtChunk = $this->pdo->prepare("
+                INSERT INTO chunks_documento (documento_id, numero_chunk, contenido_texto)
+                VALUES (:doc_id, 1, :texto)
+            ");
+            $stmtChunk->execute([
+                'doc_id' => $documentoId,
+                'texto'  => $chunkTexto
+            ]);
+
+            $auditoria->registrar(
+                (int)$docData['uid'],
+                $documentoId,
+                'DOCUMENTO_REGISTRADO',
+                [
+                    'codigo_doc'      => $docData['codigo'],
+                    'nombre_original' => $docData['nombre_orig'],
+                    'formato_mime'    => $docData['mime'],
+                    'tamanio_bytes'   => $docData['tamanio'],
+                    'sha256'          => $docData['hash_sha256'],
+                    'ruta_almacenada' => $docData['ruta']
+                ]
+            );
+
+            $this->pdo->commit();
+            return $documentoId;
+        } catch (Exception $e) {
+            $this->pdo->rollBack();
+            throw $e;
+        }
+    }
+
+    public function consultarContextual(string $scopeSql, array $params, string $query): array {
+        $terminos = preg_split('/\s+/', $query);
+        $condicionesTerminos = [];
+        $paramIndex = 0;
+
+        foreach ($terminos as $termino) {
+            $termLimpio = trim($termino);
+            if (mb_strlen($termLimpio) > 2) {
+                $cKey = "c_term_" . $paramIndex;
+                $mKey = "m_term_" . $paramIndex;
+                $pKey = "p_term_" . $paramIndex;
+                $dKey = "d_term_" . $paramIndex;
+                $condicionesTerminos[] = "(c.contenido_texto LIKE :$cKey OR m.asunto LIKE :$mKey OR m.palabras_clave LIKE :$pKey OR d.codigo_doc LIKE :$dKey)";
+                $params[$cKey] = "%$termLimpio%";
+                $params[$mKey] = "%$termLimpio%";
+                $params[$pKey] = "%$termLimpio%";
+                $params[$dKey] = "%$termLimpio%";
+                $paramIndex++;
+            }
+        }
+
+        $whereTerms = !empty($condicionesTerminos) ? " AND (" . implode(' OR ', $condicionesTerminos) . ") " : "";
+
+        $stmt = $this->pdo->prepare("
+            SELECT d.id, d.codigo_doc, d.nombre_original,
+                   m.asunto, m.palabras_clave,
+                   c.contenido_texto,
+                   COALESCE(t.nombre, 'General') AS tipo_doc
+            FROM documentos d
+            LEFT JOIN metadatos_documento m ON m.documento_id = d.id
+            LEFT JOIN chunks_documento c ON c.documento_id = d.id
+            LEFT JOIN tipos_documento t ON t.id = d.tipo_doc_id
+            WHERE 1=1 {$scopeSql} {$whereTerms}
+            ORDER BY d.id DESC
+            LIMIT 3
+        ");
+        $stmt->execute($params);
+        return $stmt->fetchAll();
+    }
+
+    public function registrarConsultaRag(int $usuarioId, string $pregunta, string $respuesta, array $fuentes, int $tiempoMs): void {
+        $stmtRag = $this->pdo->prepare("
+            INSERT INTO consultas_rag (usuario_id, pregunta, respuesta, fuentes_json, tiempo_respuesta_ms)
+            VALUES (:uid, :pregunta, :respuesta, :fuentes, :tiempo)
+        ");
+        $stmtRag->execute([
+            'uid'       => $usuarioId,
+            'pregunta'  => $pregunta,
+            'respuesta' => $respuesta,
+            'fuentes'   => json_encode($fuentes, JSON_UNESCAPED_UNICODE),
+            'tiempo'    => $tiempoMs
+        ]);
+    }
 }
