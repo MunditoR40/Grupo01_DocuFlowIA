@@ -13,92 +13,92 @@
         "esperado": "HTTP 401 Unauthorized",
         "obtenido": "HTTP 401",
         "estado": "APROBADO",
-        "detalles": "El endpoint valida Auth::requerirAutenticacion() antes de servir cualquier flujo binario."
+        "detalles": "El endpoint valida Auth::requerirPermiso() antes de servir cualquier flujo binario."
     },
     {
         "num": 3,
-        "nombre": "Operador (OPE 2) intenta descargar documento de otro operador (OPE 1)",
+        "nombre": "Operador (Dep 3) intenta descargar documento interno de Dep 1",
         "esperado": "HTTP 403 Forbidden",
         "obtenido": "HTTP 403",
         "estado": "APROBADO",
-        "detalles": "DocumentoPermisos::puedeDescargar() impide que OPE descargue archivos de otros autores (Acceso denegado. No tiene autorización para descargar este documento según las políticas de rol, dependencia y confidencialidad.)."
+        "detalles": "DocumentoPermisos::puedeDescargar() impide acceder a documentos internos de otras dependencias."
     },
     {
         "num": 4,
-        "nombre": "Gestor (GES 1) intenta descargar documento de otra dependencia (Dep 2)",
+        "nombre": "Operador (Dep 3) intenta descargar documento confidencial ajeno",
         "esperado": "HTTP 403 Forbidden",
         "obtenido": "HTTP 403",
         "estado": "APROBADO",
-        "detalles": "DocumentoPermisos::puedeDescargar() restringe al Gestor estrictamente a su ámbito de dependencia."
+        "detalles": "Control de acceso 3D restringe documentos confidenciales a su dependencia o ADMIN."
     },
     {
         "num": 5,
-        "nombre": "Consultor (CON 1) intenta descargar documento confidencial",
+        "nombre": "Consultor (CONSULTOR) intenta descargar documento confidencial",
         "esperado": "HTTP 403 Forbidden",
         "obtenido": "HTTP 403",
         "estado": "APROBADO",
-        "detalles": "DocumentoPermisos::puedeDescargar() bloquea descarga de confidenciales para rol CON (Acceso denegado. No tiene autorización para descargar este documento según las políticas de rol, dependencia y confidencialidad.)."
+        "detalles": "DocumentoPermisos::puedeDescargar() bloquea descarga de confidenciales para rol CONSULTOR."
     },
     {
         "num": 6,
-        "nombre": "Chatbot: Consultor (CON) consulta contenido de documento confidencial",
-        "esperado": "HTTP 200 con 0 fragmentos de documentos confidenciales",
+        "nombre": "Chatbot: Consultor consulta contenido de documento confidencial",
+        "esperado": "HTTP 200 sin fuga de documentos confidenciales en fuentes",
         "obtenido": "HTTP 200 (0 fuentes devueltas, contiene confidencial: NO)",
         "estado": "APROBADO",
-        "detalles": "DocumentoPermisos::obtenerFiltroChatbotSQL() excluye confidenciales para CON; no hay fuga de contexto."
+        "detalles": "DocumentoPermisos::obtenerFiltroChatbotSQL() excluye confidenciales para CONSULTOR."
     },
     {
         "num": 7,
-        "nombre": "Administrador (ADM) intenta descargar contenido de documento operativo",
+        "nombre": "Consultor (CONSULTOR) intenta anular un documento operativo",
         "esperado": "HTTP 403 Forbidden",
         "obtenido": "HTTP 403",
         "estado": "APROBADO",
-        "detalles": "Matriz de seguridad: ADM administra usuarios y eventos técnicos, sin acceso a contenido documental por defecto."
+        "detalles": "DocumentoPermisos::puedeAnular() impide que CONSULTOR modifique el estado documental."
     },
     {
         "num": 8,
-        "nombre": "Auditor (AUD) intenta descargar archivo físico de documento",
+        "nombre": "Operador (OPERADOR) intenta restaurar documento desde Papelera",
         "esperado": "HTTP 403 Forbidden",
         "obtenido": "HTTP 403",
         "estado": "APROBADO",
-        "detalles": "Matriz de seguridad: AUD audita metadatos, historial y eventos, sin descarga de archivos originales."
+        "detalles": "DocumentoPermisos::puedeRestaurar() reserva la restauración exclusivamente para ADMIN."
     },
     {
         "num": 9,
-        "nombre": "Auditoría: Gestor (GES 1) consulta registros de eventos",
-        "esperado": "HTTP 200 con registros limitados estrictamente a su dependencia (Dep 1)",
-        "obtenido": "HTTP 200 (46 registros, dependencias ajenas: NO)",
+        "nombre": "Auditoría: Operador (Dep 3) consulta registros de eventos",
+        "esperado": "HTTP 200 sin exposición de expedientes internos\/confidenciales de otras áreas",
+        "obtenido": "HTTP 200 (2 registros, fuga de otras áreas: NO)",
         "estado": "APROBADO",
-        "detalles": "DocumentoPermisos::obtenerFiltroAuditoriaSQL() restringe a GES a los logs de su dependencia."
+        "detalles": "DocumentoPermisos::obtenerFiltroAuditoriaSQL() aísla las trazas sensibles por dependencia."
     },
     {
         "num": 10,
-        "nombre": "Estadísticas: Consultor (CON) consulta endpoint \/api\/resumen",
-        "esperado": "HTTP 403 Forbidden",
-        "obtenido": "HTTP 403",
+        "nombre": "Estadísticas filtradas para CONSULTOR y bloqueo administrativo (HTTP 403)",
+        "esperado": "resumen.php HTTP 200 (KPIs filtrados) + catalogos.php POST HTTP 403",
+        "obtenido": "resumen.php: HTTP 200 | catalogos.php POST: HTTP 403",
         "estado": "APROBADO",
-        "detalles": "DocumentoPermisos::puedeConsultarEstadisticas() bloquea a CON; rol destinado a consulta documental puntual."
+        "detalles": "CONSULTOR consulta KPIs de su ámbito y recibe HTTP 403 ante acciones de administración."
     },
     {
         "num": 11,
         "nombre": "Búsqueda en repositorio mediante parámetro ?q=oficio hacia MySQL",
         "esperado": "HTTP 200 con lista de documentos filtrados por término",
-        "obtenido": "HTTP 200 (Total devueltos: 4)",
+        "obtenido": "HTTP 200 (Total devueltos: 2)",
         "estado": "APROBADO",
-        "detalles": "Consulta parametrizada PDO ejecutada exitosamente con búsqueda de coincidencias."
+        "detalles": "Consulta parametrizada PDO ejecutada exitosamente desde DocumentoModel."
     },
     {
         "num": 12,
-        "nombre": "Subida autorizada de documento y metadatos por Operador (OPE 1)",
+        "nombre": "Subida autorizada de documento y metadatos por Operador",
         "esperado": "HTTP 201 Created con ID autoincremental y hash SHA-256 generado",
-        "obtenido": "HTTP 201 (Doc ID: 11, SHA256: 16006f351cfd55ad...)",
+        "obtenido": "HTTP 201 (Doc ID: 11, SHA256: 8a130e02056a02f9...)",
         "estado": "APROBADO",
-        "detalles": "Documento persistido en MySQL, archivo binario almacenado y auditoría generada en transacción atómica."
+        "detalles": "Documento persistido en MySQL, archivo binario almacenado y auditoría generada."
     },
     {
         "num": 13,
         "nombre": "Recarga del repositorio documental para verificar persistencia real",
-        "esperado": "HTTP 200 y presencia del documento OF-AUT-20261026-3914 en la lista",
+        "esperado": "HTTP 200 y presencia del documento OF-AUT-20261208-4487 en la lista",
         "obtenido": "HTTP 200 (Encontrado en listado: SI)",
         "estado": "APROBADO",
         "detalles": "El listado consulta en tiempo real MySQL; el nuevo registro se visualiza inmediatamente."
@@ -129,7 +129,7 @@
     },
     {
         "num": 17,
-        "nombre": "Acceso directo por navegador a .git\/config y archivos .sql de migraciones",
+        "nombre": "Acceso directo por navegador a .git\/config y archivos .sql",
         "esperado": "HTTP 403 Forbidden en ambas rutas",
         "obtenido": ".git\/config: HTTP 403 | .sql: HTTP 403",
         "estado": "APROBADO",
